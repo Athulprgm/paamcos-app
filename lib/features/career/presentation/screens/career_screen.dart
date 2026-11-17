@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:multicred_agent/core/router/route_names.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
 import 'package:multicred_agent/core/theme/app_typography.dart';
+import 'package:multicred_agent/core/theme/theme_context.dart';
+import 'package:multicred_agent/core/widgets/app_shimmer.dart';
 import 'package:multicred_agent/core/widgets/error_retry_view.dart';
 import 'package:multicred_agent/core/widgets/inr_text.dart';
 import 'package:multicred_agent/core/widgets/status_badge.dart';
@@ -20,21 +22,28 @@ class CareerScreen extends ConsumerWidget {
         ref.watch(careerEvaluationProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
-        title: Text('Career & Promotion', style: AppTypography.titleLarge),
+        backgroundColor: context.cardBg,
+        surfaceTintColor: Colors.transparent,
+        title: Text(
+          'Career & Promotion',
+          style: AppTypography.titleLarge.copyWith(
+            color: context.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         actions: <Widget>[
           IconButton(
-            icon: const Icon(Icons.history_rounded, color: AppColors.primary),
+            icon: Icon(Icons.history_rounded, color: context.primaryColor),
             tooltip: 'Promotion History',
             onPressed: () => context.push(RouteNames.careerHistory),
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: evalAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
+        loading: () => const DetailPageSkeleton(),
         error: (Object err, _) => ErrorRetryView(
           title: 'Unable to load career evaluation',
           error: err,
@@ -44,8 +53,8 @@ class CareerScreen extends ConsumerWidget {
           final double progress = (eval.compositeScore / 100).clamp(0.0, 1.0);
 
           return RefreshIndicator(
-            color: AppColors.primary,
-            backgroundColor: AppColors.surface,
+            color: context.primaryColor,
+            backgroundColor: context.cardBg,
             onRefresh: () async => ref.refresh(careerEvaluationProvider),
             child: ListView(
               padding: const EdgeInsets.all(16),
@@ -54,16 +63,22 @@ class CareerScreen extends ConsumerWidget {
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: <Color>[
-                        AppColors.surfaceElevated,
-                        AppColors.surface,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    color: context.cardBg,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.cardBorderLime),
+                    border: Border.all(
+                      color: context.isDark
+                          ? const Color(0xFF1E2E25)
+                          : AppColors.cardBorderLime,
+                      width: 1.2,
+                    ),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: Colors.black
+                            .withValues(alpha: context.isDark ? 0.3 : 0.05),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,13 +88,13 @@ class CareerScreen extends ConsumerWidget {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color:
-                                  AppColors.primary.withValues(alpha: 0.15),
+                              color: context.primaryColor
+                                  .withValues(alpha: 0.15),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.emoji_events_rounded,
-                              color: AppColors.primary,
+                              color: context.primaryColor,
                               size: 26,
                             ),
                           ),
@@ -92,12 +107,13 @@ class CareerScreen extends ConsumerWidget {
                                   eval.currentRank.name,
                                   style: AppTypography.titleLarge.copyWith(
                                     fontWeight: FontWeight.bold,
+                                    color: context.textPrimary,
                                   ),
                                 ),
                                 Text(
                                   'Level ${eval.currentRank.level} • Evaluation Period ${eval.period}',
                                   style: AppTypography.caption.copyWith(
-                                    color: AppColors.textSecondary,
+                                    color: context.textSecondary,
                                   ),
                                 ),
                               ],
@@ -115,7 +131,7 @@ class CareerScreen extends ConsumerWidget {
                                 ? 'Next: ${eval.nextRank!.name}'
                                 : 'Top Rank Achieved',
                             style: AppTypography.bodySmall.copyWith(
-                              color: AppColors.textSecondary,
+                              color: context.textSecondary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -123,7 +139,7 @@ class CareerScreen extends ConsumerWidget {
                           Text(
                             '${eval.compositeScore.toStringAsFixed(1)}% Score',
                             style: AppTypography.titleSmall.copyWith(
-                              color: AppColors.primary,
+                              color: context.primaryColor,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -134,8 +150,8 @@ class CareerScreen extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(4),
                         child: LinearProgressIndicator(
                           value: progress,
-                          backgroundColor: AppColors.scaffoldBackground,
-                          color: AppColors.primary,
+                          backgroundColor: context.surfaceElevatedColor,
+                          color: context.primaryColor,
                           minHeight: 8,
                         ),
                       ),
@@ -146,21 +162,21 @@ class CareerScreen extends ConsumerWidget {
 
                 // Eligibility Criteria checklist
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.cardBg,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.cardBorder),
+                    border: Border.all(color: context.cardBorderColor),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          const Text(
+                          Text(
                             'Promotion Criteria Checklist',
                             style: TextStyle(
-                              color: AppColors.textPrimary,
+                              color: context.textPrimary,
                               fontWeight: FontWeight.bold,
                               fontSize: 15,
                             ),
@@ -173,12 +189,12 @@ class CareerScreen extends ConsumerWidget {
                                   ? AppColors.success
                                   : AppColors.warning,
                               fontWeight: FontWeight.bold,
-                              fontSize: 12,
+                              fontSize: 12.5,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
                       _CriteriaCheckItem(
                         label: 'Team Deposit Target Met',
                         subtext:
@@ -204,24 +220,24 @@ class CareerScreen extends ConsumerWidget {
 
                 // Target Achievement Breakdown
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.cardBg,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.cardBorder),
+                    border: Border.all(color: context.cardBorderColor),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const Text(
+                      Text(
                         'Target Achievement Breakdown',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: context.textPrimary,
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       _BreakdownRow(
                         label: 'Total Target',
                         amount: eval.targetAchievement.targetAmount,
@@ -229,7 +245,7 @@ class CareerScreen extends ConsumerWidget {
                       _BreakdownRow(
                         label: 'Gross Deposits',
                         amount: eval.targetAchievement.grossDeposits,
-                        color: AppColors.primary,
+                        color: context.primaryColor,
                       ),
                       _BreakdownRow(
                         label: 'Recurring Deposits (RD)',
@@ -250,10 +266,10 @@ class CareerScreen extends ConsumerWidget {
                 // CTA Button
                 if (eval.hasPendingPromotionRequest)
                   Container(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: AppColors.warning.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: AppColors.warning),
                     ),
                     child: const Row(
@@ -278,13 +294,14 @@ class CareerScreen extends ConsumerWidget {
                         ? () => _showRequestPromotionModal(context, ref, eval)
                         : null,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: context.primaryColor,
                       foregroundColor: AppColors.onPrimary,
-                      disabledBackgroundColor: AppColors.surfaceElevated,
-                      disabledForegroundColor: AppColors.textMuted,
+                      disabledBackgroundColor:
+                          context.surfaceElevatedColor,
+                      disabledForegroundColor: context.textMuted,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
                     child: Text(
@@ -297,7 +314,7 @@ class CareerScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
               ],
             ),
           );
@@ -317,7 +334,7 @@ class CareerScreen extends ConsumerWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.surfaceElevated,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -335,28 +352,31 @@ class CareerScreen extends ConsumerWidget {
             children: <Widget>[
               Text(
                 'Request Promotion to ${eval.nextRank!.name}',
-                style: AppTypography.titleMedium,
+                style: AppTypography.titleMedium.copyWith(
+                  color: context.textPrimary,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 'You have met all the eligibility requirements for promotion to ${eval.nextRank!.name} (Level ${eval.nextRank!.level}).',
                 style: AppTypography.bodySmall.copyWith(
-                  color: AppColors.textSecondary,
+                  color: context.textSecondary,
                 ),
               ),
               const SizedBox(height: 16),
               TextField(
                 controller: notesController,
                 maxLines: 3,
-                style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+                style: TextStyle(color: context.textPrimary, fontSize: 14),
                 decoration: InputDecoration(
                   hintText: 'Add remarks for review (optional)...',
-                  hintStyle: const TextStyle(color: AppColors.textMuted),
+                  hintStyle: TextStyle(color: context.textMuted),
                   filled: true,
-                  fillColor: AppColors.surface,
+                  fillColor: context.cardBg,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.cardBorder),
+                    borderSide: BorderSide(color: context.cardBorderColor),
                   ),
                 ),
               ),
@@ -393,7 +413,7 @@ class CareerScreen extends ConsumerWidget {
                   }
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: context.primaryColor,
                   foregroundColor: AppColors.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
@@ -427,13 +447,13 @@ class _CriteriaCheckItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Icon(
             isMet ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-            color: isMet ? AppColors.success : AppColors.textMuted,
+            color: isMet ? AppColors.success : context.textMuted,
             size: 20,
           ),
           const SizedBox(width: 12),
@@ -445,16 +465,17 @@ class _CriteriaCheckItem extends StatelessWidget {
                   label,
                   style: TextStyle(
                     color: isMet
-                        ? AppColors.textPrimary
-                        : AppColors.textSecondary,
-                    fontWeight: isMet ? FontWeight.w600 : FontWeight.normal,
+                        ? context.textPrimary
+                        : context.textSecondary,
+                    fontWeight: isMet ? FontWeight.w700 : FontWeight.normal,
                     fontSize: 13.5,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   subtext,
                   style: AppTypography.caption.copyWith(
-                    color: AppColors.textMuted,
+                    color: context.textMuted,
                   ),
                 ),
               ],
@@ -482,7 +503,7 @@ class _BreakdownRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -492,14 +513,14 @@ class _BreakdownRow extends StatelessWidget {
                 Text(
                   label,
                   style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.textSecondary,
                   ),
                 ),
                 if (subtext != null)
                   Text(
                     subtext!,
                     style: AppTypography.caption.copyWith(
-                      color: AppColors.textMuted,
+                      color: context.textMuted,
                       fontSize: 10.5,
                     ),
                   ),
@@ -510,7 +531,7 @@ class _BreakdownRow extends StatelessWidget {
             amount,
             style: AppTypography.titleSmall.copyWith(
               fontWeight: FontWeight.bold,
-              color: color ?? AppColors.textPrimary,
+              color: color ?? context.textPrimary,
             ),
             compact: true,
           ),

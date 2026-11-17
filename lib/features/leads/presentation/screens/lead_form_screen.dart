@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
+import 'package:multicred_agent/core/router/route_names.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
 import 'package:multicred_agent/core/theme/app_typography.dart';
+import 'package:multicred_agent/core/theme/theme_context.dart';
 import 'package:multicred_agent/core/utils/date_period_utils.dart';
+import 'package:multicred_agent/core/utils/nav_extensions.dart';
+import 'package:multicred_agent/core/widgets/app_shimmer.dart';
+import 'package:multicred_agent/core/widgets/status_badge.dart';
 import 'package:multicred_agent/features/leads/data/models/lead_model.dart';
 import 'package:multicred_agent/features/leads/providers/leads_provider.dart';
 import 'package:multicred_agent/features/lookups/data/models/branch_model.dart';
@@ -81,6 +85,16 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
     if (isEdit) {
       final AsyncValue<LeadModel> leadAsync =
           ref.watch(leadDetailProvider(widget.leadId!));
+      if (leadAsync.isLoading && !_initialized) {
+        return Scaffold(
+          backgroundColor: context.scaffoldBg,
+          appBar: AppBar(
+            backgroundColor: context.cardBg,
+            title: Text('Edit Lead', style: AppTypography.titleLarge),
+          ),
+          body: const DetailPageSkeleton(),
+        );
+      }
       leadAsync.whenData(_populateFromLead);
     }
 
@@ -89,11 +103,20 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
         ref.watch(depositSchemesProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
+        backgroundColor: context.cardBg,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => context.safePop(RouteNames.leads),
+        ),
         title: Text(
           isEdit ? 'Edit Lead' : 'New Lead',
-          style: AppTypography.titleLarge,
+          style: AppTypography.titleLarge.copyWith(
+            color: context.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       body: SingleChildScrollView(
@@ -103,14 +126,18 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              // Name
+              // Customer Name
               _buildTextField(
                 controller: _nameController,
                 label: 'Customer Name *',
                 hint: 'e.g. Ramesh Kumar',
+                icon: Icons.person_outline_rounded,
                 validator: (String? val) {
                   if (val == null || val.trim().isEmpty) {
                     return 'Customer name is required';
+                  }
+                  if (val.trim().length < 2) {
+                    return 'Name must be at least 2 characters';
                   }
                   return null;
                 },
@@ -122,6 +149,7 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
                 controller: _mobileController,
                 label: 'Mobile Number *',
                 hint: '10-digit mobile number',
+                icon: Icons.phone_outlined,
                 keyboardType: TextInputType.phone,
                 validator: (String? val) {
                   if (val == null || val.trim().isEmpty) {
@@ -141,7 +169,17 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
                 controller: _emailController,
                 label: 'Email Address (optional)',
                 hint: 'customer@example.com',
+                icon: Icons.email_outlined,
                 keyboardType: TextInputType.emailAddress,
+                validator: (String? val) {
+                  if (val != null && val.trim().isNotEmpty) {
+                    final String v = val.trim();
+                    if (!v.contains('@') || !v.contains('.')) {
+                      return 'Enter a valid email address';
+                    }
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 14),
 
@@ -150,12 +188,13 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
                 controller: _addressController,
                 label: 'Address / Location (optional)',
                 hint: 'e.g. MG Road, Bengaluru',
+                icon: Icons.location_on_outlined,
               ),
               const SizedBox(height: 14),
 
               // Branch dropdown
               _buildDropdown<int>(
-                label: 'Branch',
+                label: 'Branch (optional)',
                 value: _selectedBranchId,
                 items: branches
                     .map((BranchSummary b) => DropdownMenuItem<int>(
@@ -188,7 +227,17 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
                 controller: _amountController,
                 label: 'Expected Deposit Amount (₹)',
                 hint: 'e.g. 50000',
+                icon: Icons.currency_rupee_rounded,
                 keyboardType: TextInputType.number,
+                validator: (String? val) {
+                  if (val != null && val.trim().isNotEmpty) {
+                    final double? amt = double.tryParse(val.trim());
+                    if (amt == null || amt < 0) {
+                      return 'Enter a valid positive amount';
+                    }
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 14),
 
@@ -199,7 +248,13 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
                 items: LeadStatus.values
                     .map((LeadStatus s) => DropdownMenuItem<LeadStatus>(
                           value: s,
-                          child: Text(s.label),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(s.icon, size: 16, color: s.color),
+                              const SizedBox(width: 8),
+                              Text(s.label),
+                            ],
+                          ),
                         ))
                     .toList(),
                 onChanged: (LeadStatus? val) {
@@ -212,12 +267,12 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  const Text(
+                  Text(
                     'Follow-up Date',
                     style: TextStyle(
-                      color: AppColors.textSecondary,
+                      color: context.textSecondary,
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -239,32 +294,32 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 14),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: context.cardBg,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.cardBorder),
+                        border: Border.all(color: context.cardBorderColor),
                       ),
                       child: Row(
                         children: <Widget>[
-                          const Icon(Icons.calendar_today_rounded,
-                              size: 18, color: AppColors.primary),
+                          Icon(Icons.calendar_today_rounded,
+                              size: 18, color: context.primaryColor),
                           const SizedBox(width: 10),
                           Text(
                             _selectedFollowUpDate != null
                                 ? DatePeriodUtils.formatDate(
                                     _selectedFollowUpDate!)
-                                : 'Select date',
+                                : 'Select follow-up date',
                             style: TextStyle(
                               color: _selectedFollowUpDate != null
-                                  ? AppColors.textPrimary
-                                  : AppColors.textMuted,
+                                  ? context.textPrimary
+                                  : context.textMuted,
                               fontSize: 14,
                             ),
                           ),
                           const Spacer(),
                           if (_selectedFollowUpDate != null)
                             IconButton(
-                              icon: const Icon(Icons.clear,
-                                  size: 16, color: AppColors.textSecondary),
+                              icon: Icon(Icons.clear,
+                                  size: 16, color: context.textSecondary),
                               onPressed: () => setState(
                                   () => _selectedFollowUpDate = null),
                             ),
@@ -280,7 +335,8 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
               _buildTextField(
                 controller: _notesController,
                 label: 'Notes / Remarks',
-                hint: 'Add interaction notes...',
+                hint: 'Add interaction notes or customer requirements...',
+                icon: Icons.notes_rounded,
                 maxLines: 3,
               ),
               const SizedBox(height: 24),
@@ -289,11 +345,11 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
               ElevatedButton(
                 onPressed: _isLoading ? null : _submit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: context.primaryColor,
                   foregroundColor: AppColors.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
                 child: _isLoading
@@ -324,6 +380,7 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
     required TextEditingController controller,
     required String label,
     required String hint,
+    IconData? icon,
     TextInputType keyboardType = TextInputType.text,
     int maxLines = 1,
     String? Function(String?)? validator,
@@ -333,10 +390,10 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
       children: <Widget>[
         Text(
           label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
+          style: TextStyle(
+            color: context.textSecondary,
             fontSize: 12.5,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 6),
@@ -345,26 +402,28 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
           keyboardType: keyboardType,
           maxLines: maxLines,
           validator: validator,
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+          style: TextStyle(color: context.textPrimary, fontSize: 14),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle:
-                const TextStyle(color: AppColors.textMuted, fontSize: 14),
+            hintStyle: TextStyle(color: context.textMuted, fontSize: 14),
+            prefixIcon: icon != null
+                ? Icon(icon, color: context.textSecondary, size: 18)
+                : null,
             filled: true,
-            fillColor: AppColors.surface,
+            fillColor: context.cardBg,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.cardBorder),
+              borderSide: BorderSide(color: context.cardBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.cardBorder),
+              borderSide: BorderSide(color: context.cardBorderColor),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.primary),
+              borderSide: BorderSide(color: context.primaryColor),
             ),
           ),
         ),
@@ -383,10 +442,10 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
       children: <Widget>[
         Text(
           label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
+          style: TextStyle(
+            color: context.textSecondary,
             fontSize: 12.5,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 6),
@@ -394,24 +453,24 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
           initialValue: value,
           items: items,
           onChanged: onChanged,
-          dropdownColor: AppColors.surfaceElevated,
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+          dropdownColor: context.cardBg,
+          style: TextStyle(color: context.textPrimary, fontSize: 14),
           decoration: InputDecoration(
             filled: true,
-            fillColor: AppColors.surface,
+            fillColor: context.cardBg,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.cardBorder),
+              borderSide: BorderSide(color: context.cardBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.cardBorder),
+              borderSide: BorderSide(color: context.cardBorderColor),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.primary),
+              borderSide: BorderSide(color: context.primaryColor),
             ),
           ),
         ),
@@ -456,7 +515,7 @@ class _LeadFormScreenState extends ConsumerState<LeadFormScreen> {
       }
 
       if (mounted) {
-        context.pop();
+        context.safePop(RouteNames.leads);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(

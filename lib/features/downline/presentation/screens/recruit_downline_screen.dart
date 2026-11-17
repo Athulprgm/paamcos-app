@@ -2,12 +2,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:multicred_agent/core/router/route_names.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
 import 'package:multicred_agent/core/theme/app_typography.dart';
+import 'package:multicred_agent/core/theme/theme_context.dart';
 import 'package:multicred_agent/core/utils/date_period_utils.dart';
 import 'package:multicred_agent/core/utils/image_upload_helper.dart';
+import 'package:multicred_agent/core/utils/nav_extensions.dart';
 import 'package:multicred_agent/features/downline/data/models/recruit_agent_request.dart';
 import 'package:multicred_agent/features/downline/data/repositories/downline_repository.dart';
 import 'package:multicred_agent/features/downline/providers/downline_provider.dart';
@@ -40,6 +42,7 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
   bool _sendWelcomeEmail = true;
   XFile? _profileImage;
   bool _isLoading = false;
+  bool _isSuggestingId = false;
 
   @override
   void initState() {
@@ -103,9 +106,21 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
     final List<BranchSummary> branches = ref.watch(branchesProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
-        title: Text('Recruit Agent', style: AppTypography.titleLarge),
+        backgroundColor: context.cardBg,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => context.safePop(RouteNames.downline),
+        ),
+        title: Text(
+          'Recruit Agent',
+          style: AppTypography.titleLarge.copyWith(
+            color: context.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -119,17 +134,17 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
                 child: Stack(
                   children: <Widget>[
                     CircleAvatar(
-                      radius: 44,
+                      radius: 46,
                       backgroundColor:
-                          AppColors.primary.withValues(alpha: 0.15),
+                          context.primaryColor.withValues(alpha: 0.15),
                       backgroundImage: _profileImage != null
                           ? FileImage(File(_profileImage!.path))
                           : null,
                       child: _profileImage == null
-                          ? const Icon(
+                          ? Icon(
                               Icons.person_add_rounded,
                               size: 44,
-                              color: AppColors.primary,
+                              color: context.primaryColor,
                             )
                           : null,
                     ),
@@ -141,9 +156,10 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
                         borderRadius: BorderRadius.circular(20),
                         child: Container(
                           padding: const EdgeInsets.all(8),
-                          decoration: const BoxDecoration(
-                            color: AppColors.primary,
+                          decoration: BoxDecoration(
+                            color: context.primaryColor,
                             shape: BoxShape.circle,
+                            border: Border.all(color: context.cardBg, width: 2),
                           ),
                           child: const Icon(
                             Icons.camera_alt_rounded,
@@ -163,9 +179,13 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
                 controller: _nameController,
                 label: 'Full Name *',
                 hint: 'e.g. Anand Sharma',
+                icon: Icons.person_outline_rounded,
                 validator: (String? val) {
                   if (val == null || val.trim().isEmpty) {
                     return 'Full name is required';
+                  }
+                  if (val.trim().length < 2) {
+                    return 'Name must be at least 2 characters';
                   }
                   return null;
                 },
@@ -178,20 +198,38 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
                 controller: _agentIdController,
                 label: 'Agent ID / Code *',
                 hint: 'e.g. MC-261101',
-                suffix: IconButton(
-                  icon: const Icon(Icons.refresh_rounded,
-                      color: AppColors.primary, size: 20),
-                  onPressed: () async {
-                    final String name = _nameController.text.trim();
-                    final String id = await ref
-                        .read(downlineRepositoryProvider)
-                        .suggestAgentId(
-                          name: name.isEmpty ? 'Agent' : name,
-                          joiningDate: _joiningDate,
-                        );
-                    if (mounted) setState(() => _agentIdController.text = id);
-                  },
-                ),
+                icon: Icons.badge_outlined,
+                suffix: _isSuggestingId
+                    ? const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : IconButton(
+                        icon: Icon(Icons.auto_fix_high_rounded,
+                            color: context.primaryColor, size: 20),
+                        tooltip: 'Generate ID Suggestion',
+                        onPressed: () async {
+                          setState(() => _isSuggestingId = true);
+                          try {
+                            final String name = _nameController.text.trim();
+                            final String id = await ref
+                                .read(downlineRepositoryProvider)
+                                .suggestAgentId(
+                                  name: name.isEmpty ? 'Agent' : name,
+                                  joiningDate: _joiningDate,
+                                );
+                            if (mounted) {
+                              setState(() => _agentIdController.text = id);
+                            }
+                          } finally {
+                            if (mounted) setState(() => _isSuggestingId = false);
+                          }
+                        },
+                      ),
                 validator: (String? val) {
                   if (val == null || val.trim().isEmpty) {
                     return 'Agent ID is required';
@@ -206,6 +244,7 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
                 controller: _phoneController,
                 label: 'Mobile Phone *',
                 hint: '10-digit mobile number',
+                icon: Icons.phone_outlined,
                 keyboardType: TextInputType.phone,
                 validator: (String? val) {
                   if (val == null || val.trim().isEmpty) {
@@ -225,12 +264,16 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
                 controller: _emailController,
                 label: 'Email Address *',
                 hint: 'agent@example.com',
+                icon: Icons.email_outlined,
                 keyboardType: TextInputType.emailAddress,
                 validator: (String? val) {
                   if (val == null || val.trim().isEmpty) {
                     return 'Email address is required';
                   }
-                  if (!val.contains('@')) return 'Enter a valid email address';
+                  final String v = val.trim();
+                  if (!v.contains('@') || !v.contains('.')) {
+                    return 'Enter a valid email address';
+                  }
                   return null;
                 },
               ),
@@ -241,7 +284,14 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
                 controller: _passwordController,
                 label: 'Login Password (optional, min 6 chars)',
                 hint: 'Leave blank to generate temporary password',
+                icon: Icons.lock_outline_rounded,
                 obscureText: true,
+                validator: (String? val) {
+                  if (val != null && val.isNotEmpty && val.length < 6) {
+                    return 'Password must be at least 6 characters';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 14),
 
@@ -282,12 +332,12 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  const Text(
+                  Text(
                     'Joining Date',
                     style: TextStyle(
-                      color: AppColors.textSecondary,
+                      color: context.textSecondary,
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -309,19 +359,19 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 14),
                       decoration: BoxDecoration(
-                        color: AppColors.surface,
+                        color: context.cardBg,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.cardBorder),
+                        border: Border.all(color: context.cardBorderColor),
                       ),
                       child: Row(
                         children: <Widget>[
-                          const Icon(Icons.calendar_today_rounded,
-                              size: 18, color: AppColors.primary),
+                          Icon(Icons.calendar_today_rounded,
+                              size: 18, color: context.primaryColor),
                           const SizedBox(width: 10),
                           Text(
                             DatePeriodUtils.formatDate(_joiningDate),
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
+                            style: TextStyle(
+                              color: context.textPrimary,
                               fontSize: 14,
                             ),
                           ),
@@ -338,6 +388,7 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
                 controller: _placeController,
                 label: 'City / Town / Place (optional)',
                 hint: 'e.g. Mysore',
+                icon: Icons.location_city_rounded,
               ),
               const SizedBox(height: 14),
 
@@ -346,6 +397,7 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
                 controller: _addressController,
                 label: 'Full Address (optional)',
                 hint: 'Street, door no...',
+                icon: Icons.home_outlined,
                 maxLines: 2,
               ),
               const SizedBox(height: 14),
@@ -354,12 +406,12 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
               CheckboxListTile(
                 value: _sendWelcomeEmail,
                 contentPadding: EdgeInsets.zero,
-                activeColor: AppColors.primary,
+                activeColor: context.primaryColor,
                 checkColor: AppColors.onPrimary,
-                title: const Text(
+                title: Text(
                   'Send welcome email with login credentials',
                   style: TextStyle(
-                    color: AppColors.textPrimary,
+                    color: context.textPrimary,
                     fontSize: 13,
                   ),
                 ),
@@ -373,11 +425,11 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
               ElevatedButton(
                 onPressed: _isLoading ? null : _submit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: context.primaryColor,
                   foregroundColor: AppColors.onPrimary,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                 ),
                 child: _isLoading
@@ -408,6 +460,7 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
     required TextEditingController controller,
     required String label,
     required String hint,
+    IconData? icon,
     TextInputType keyboardType = TextInputType.text,
     bool obscureText = false,
     int maxLines = 1,
@@ -420,10 +473,10 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
       children: <Widget>[
         Text(
           label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
+          style: TextStyle(
+            color: context.textSecondary,
             fontSize: 12.5,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 6),
@@ -434,27 +487,29 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
           maxLines: maxLines,
           validator: validator,
           onChanged: onChanged,
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+          style: TextStyle(color: context.textPrimary, fontSize: 14),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle:
-                const TextStyle(color: AppColors.textMuted, fontSize: 14),
+            hintStyle: TextStyle(color: context.textMuted, fontSize: 14),
+            prefixIcon: icon != null
+                ? Icon(icon, color: context.textSecondary, size: 18)
+                : null,
             suffixIcon: suffix,
             filled: true,
-            fillColor: AppColors.surface,
+            fillColor: context.cardBg,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.cardBorder),
+              borderSide: BorderSide(color: context.cardBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.cardBorder),
+              borderSide: BorderSide(color: context.cardBorderColor),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.primary),
+              borderSide: BorderSide(color: context.primaryColor),
             ),
           ),
         ),
@@ -474,10 +529,10 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
       children: <Widget>[
         Text(
           label,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
+          style: TextStyle(
+            color: context.textSecondary,
             fontSize: 12.5,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.w600,
           ),
         ),
         const SizedBox(height: 6),
@@ -486,24 +541,24 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
           items: items,
           onChanged: onChanged,
           validator: validator,
-          dropdownColor: AppColors.surfaceElevated,
-          style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
+          dropdownColor: context.cardBg,
+          style: TextStyle(color: context.textPrimary, fontSize: 14),
           decoration: InputDecoration(
             filled: true,
-            fillColor: AppColors.surface,
+            fillColor: context.cardBg,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.cardBorder),
+              borderSide: BorderSide(color: context.cardBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.cardBorder),
+              borderSide: BorderSide(color: context.cardBorderColor),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.primary),
+              borderSide: BorderSide(color: context.primaryColor),
             ),
           ),
         ),
@@ -542,7 +597,7 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
           .read(recruitMutationNotifierProvider.notifier)
           .recruit(request);
       if (mounted) {
-        context.pop();
+        context.safePop(RouteNames.downline);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Agent onboarded successfully! Status: PENDING'),

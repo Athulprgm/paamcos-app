@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:multicred_agent/core/router/route_names.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
 import 'package:multicred_agent/core/theme/app_typography.dart';
+import 'package:multicred_agent/core/theme/theme_context.dart';
+import 'package:multicred_agent/core/utils/nav_extensions.dart';
+import 'package:multicred_agent/core/widgets/app_shimmer.dart';
 import 'package:multicred_agent/core/widgets/error_retry_view.dart';
 import 'package:multicred_agent/core/widgets/inr_text.dart';
 import 'package:multicred_agent/core/widgets/status_badge.dart';
@@ -20,15 +24,24 @@ class CommissionDetailScreen extends ConsumerWidget {
         ref.watch(commissionDetailProvider(commissionId));
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
-        title: Text('Commission Breakdown',
-            style: AppTypography.titleLarge),
+        backgroundColor: context.cardBg,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => context.safePop(RouteNames.commissions),
+        ),
+        title: Text(
+          'Commission Breakdown',
+          style: AppTypography.titleLarge.copyWith(
+            color: context.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
       body: commissionAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
+        loading: () => const DetailPageSkeleton(),
         error: (Object err, _) => ErrorRetryView(
           title: 'Unable to load commission',
           error: err,
@@ -38,8 +51,8 @@ class CommissionDetailScreen extends ConsumerWidget {
           final DateFormat dateFmt = DateFormat('dd MMM yyyy, hh:mm a');
 
           return RefreshIndicator(
-            color: AppColors.primary,
-            backgroundColor: AppColors.surface,
+            color: context.primaryColor,
+            backgroundColor: context.cardBg,
             onRefresh: () async =>
                 ref.refresh(commissionDetailProvider(commissionId)),
             child: ListView(
@@ -47,32 +60,47 @@ class CommissionDetailScreen extends ConsumerWidget {
               children: <Widget>[
                 // Amount Card
                 Container(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.cardBg,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.cardBorderLime),
+                    border: Border.all(
+                      color: context.isDark
+                          ? const Color(0xFF1E2E25)
+                          : AppColors.cardBorderLime,
+                      width: 1.2,
+                    ),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: Colors.black
+                            .withValues(alpha: context.isDark ? 0.3 : 0.05),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Column(
                     children: <Widget>[
                       StatusBadge.commission(commission.status),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       InrText(
                         commission.commissionAmount,
                         style: AppTypography.headline.copyWith(
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 28,
                           color: commission.status == CommissionStatus.paid
                               ? AppColors.success
-                              : AppColors.primary,
+                              : context.primaryColor,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Voucher: ${commission.commissionNumber}',
                         style: AppTypography.caption.copyWith(
-                          color: AppColors.textSecondary,
+                          color: context.textSecondary,
                           fontFamily: 'monospace',
-                          fontSize: 12,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
@@ -82,24 +110,24 @@ class CommissionDetailScreen extends ConsumerWidget {
 
                 // Calculation breakdown
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.cardBg,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.cardBorder),
+                    border: Border.all(color: context.cardBorderColor),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const Text(
+                      Text(
                         'Calculation Details',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: context.textPrimary,
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       _DetailItem(
                         label: 'Customer / Lead',
                         value: commission.customerOrLeadName,
@@ -118,7 +146,7 @@ class CommissionDetailScreen extends ConsumerWidget {
                         customValue: InrText(
                           commission.baseAmount,
                           style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.textPrimary,
+                            color: context.textPrimary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -139,24 +167,24 @@ class CommissionDetailScreen extends ConsumerWidget {
 
                 // Payment & lifecycle details
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.cardBg,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.cardBorder),
+                    border: Border.all(color: context.cardBorderColor),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const Text(
+                      Text(
                         'Lifecycle & Settlement',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: context.textPrimary,
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       _DetailItem(
                         label: 'Calculated On',
                         value: dateFmt.format(commission.createdAt.toLocal()),
@@ -217,7 +245,7 @@ class _DetailItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -226,7 +254,7 @@ class _DetailItem extends StatelessWidget {
             child: Text(
               label,
               style: AppTypography.bodySmall.copyWith(
-                color: AppColors.textSecondary,
+                color: context.textSecondary,
               ),
             ),
           ),
@@ -235,9 +263,8 @@ class _DetailItem extends StatelessWidget {
                 Text(
                   value ?? '',
                   style: AppTypography.bodySmall.copyWith(
-                    color:
-                        isWarning ? AppColors.danger : AppColors.textPrimary,
-                    fontWeight: FontWeight.w500,
+                    color: isWarning ? AppColors.danger : context.textPrimary,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
           ),

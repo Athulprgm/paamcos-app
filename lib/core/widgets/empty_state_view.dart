@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
 import 'package:multicred_agent/core/theme/app_typography.dart';
+import 'package:multicred_agent/core/theme/theme_context.dart';
 
 /// Illustrated empty state with an optional reset / retry CTA.
 class EmptyStateView extends StatelessWidget {
@@ -36,28 +37,41 @@ class EmptyStateView extends StatelessWidget {
               width: compact ? 64 : 84,
               height: compact ? 64 : 84,
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: context.cardBg,
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.cardBorder),
+                border: Border.all(color: context.cardBorderColor),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: context.isDark ? 0.3 : 0.04),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: Icon(
                 icon,
                 size: compact ? 30 : 40,
-                color: AppColors.textMuted,
+                color: context.textMuted,
               ),
             ),
             const SizedBox(height: 18),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: AppTypography.titleMedium,
+              style: AppTypography.titleMedium.copyWith(
+                color: context.textPrimary,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             if (message != null) ...<Widget>[
               const SizedBox(height: 8),
               Text(
                 message!,
                 textAlign: TextAlign.center,
-                style: AppTypography.bodySmall.copyWith(height: 1.5),
+                style: AppTypography.bodySmall.copyWith(
+                  color: context.textSecondary,
+                  height: 1.5,
+                ),
               ),
             ],
             if (actionLabel != null && onAction != null) ...<Widget>[
@@ -69,6 +83,11 @@ class EmptyStateView extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 44),
                   padding: const EdgeInsets.symmetric(horizontal: 22),
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ],

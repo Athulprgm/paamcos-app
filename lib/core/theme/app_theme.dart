@@ -421,26 +421,32 @@ class AppTheme {
 
   // ── Clean card decorations ───────────────────────────────────────────────
 
-  /// Standard clean white card with a subtle green-tinted border + soft shadow.
+  /// Standard clean card with a subtle green-tinted border + soft shadow.
   static BoxDecoration glassCard({
-    Color borderColor = AppColors.cardBorder,
+    Color? borderColor,
     double radius = 16,
-    Color background = AppColors.surface,
+    Color? background,
+    bool isDark = false,
   }) {
+    final Color effectiveBg =
+        background ?? (isDark ? AppColors.cardDark : AppColors.surface);
+    final Color effectiveBorder =
+        borderColor ?? (isDark ? const Color(0xFF1E2E25) : AppColors.cardBorder);
+
     return BoxDecoration(
-      color: background,
+      color: effectiveBg,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: borderColor, width: 1),
-      boxShadow: const [
+      border: Border.all(color: effectiveBorder, width: 1),
+      boxShadow: [
         BoxShadow(
-          color: Color(0x0A2D6A4F),
+          color: isDark ? const Color(0x33000000) : const Color(0x0A2D6A4F),
           blurRadius: 20,
-          offset: Offset(0, 6),
+          offset: const Offset(0, 6),
         ),
         BoxShadow(
-          color: Color(0x06000000),
+          color: isDark ? const Color(0x22000000) : const Color(0x06000000),
           blurRadius: 4,
-          offset: Offset(0, 1),
+          offset: const Offset(0, 1),
         ),
       ],
     );
@@ -449,23 +455,30 @@ class AppTheme {
   /// Accent card — green border + mint glow, used for primary CTAs and hero cards.
   static BoxDecoration glassCardLime({
     double radius = 16,
-    Color background = AppColors.surface,
+    Color? background,
+    Color? borderColor,
+    bool isDark = false,
   }) {
+    final Color effectiveBg =
+        background ?? (isDark ? AppColors.cardDark : AppColors.surface);
+    final Color effectiveBorder = borderColor ??
+        (isDark ? const Color(0x6616A34A) : AppColors.cardBorderGreen);
+
     return BoxDecoration(
-      color: background,
+      color: effectiveBg,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: AppColors.cardBorderGreen, width: 1.5),
-      boxShadow: const [
+      border: Border.all(color: effectiveBorder, width: 1.5),
+      boxShadow: [
         BoxShadow(
-          color: AppColors.glowGreen,
+          color: isDark ? const Color(0x3316A34A) : AppColors.glowGreen,
           blurRadius: 24,
           spreadRadius: -2,
-          offset: Offset(0, 6),
+          offset: const Offset(0, 6),
         ),
         BoxShadow(
-          color: Color(0x0A000000),
+          color: isDark ? const Color(0x44000000) : const Color(0x0A000000),
           blurRadius: 10,
-          offset: Offset(0, 3),
+          offset: const Offset(0, 3),
         ),
       ],
     );

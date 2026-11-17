@@ -5,8 +5,11 @@ import 'package:intl/intl.dart';
 import 'package:multicred_agent/core/router/route_names.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
 import 'package:multicred_agent/core/theme/app_typography.dart';
+import 'package:multicred_agent/core/theme/theme_context.dart';
 import 'package:multicred_agent/core/utils/date_period_utils.dart';
+import 'package:multicred_agent/core/utils/nav_extensions.dart';
 import 'package:multicred_agent/core/utils/url_launcher_helper.dart';
+import 'package:multicred_agent/core/widgets/app_shimmer.dart';
 import 'package:multicred_agent/core/widgets/error_retry_view.dart';
 import 'package:multicred_agent/core/widgets/inr_text.dart';
 import 'package:multicred_agent/core/widgets/status_badge.dart';
@@ -24,23 +27,35 @@ class LeadDetailScreen extends ConsumerWidget {
         ref.watch(leadDetailProvider(leadId));
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: context.scaffoldBg,
       appBar: AppBar(
-        title: Text('Lead Details', style: AppTypography.titleLarge),
+        backgroundColor: context.cardBg,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => context.safePop(RouteNames.leads),
+        ),
+        title: Text(
+          'Lead Details',
+          style: AppTypography.titleLarge.copyWith(
+            color: context.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         actions: <Widget>[
           leadAsync.maybeWhen(
             data: (LeadModel lead) => IconButton(
-              icon: const Icon(Icons.edit_outlined, color: AppColors.primary),
+              icon: Icon(Icons.edit_outlined, color: context.primaryColor),
+              tooltip: 'Edit Lead',
               onPressed: () => context.push(RouteNames.leadEditOf(lead.id)),
             ),
             orElse: () => const SizedBox.shrink(),
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: leadAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
+        loading: () => const DetailPageSkeleton(),
         error: (Object err, _) => ErrorRetryView(
           title: 'Unable to load lead details',
           error: err,
@@ -50,19 +65,32 @@ class LeadDetailScreen extends ConsumerWidget {
           final DateFormat dateFmt = DateFormat('dd MMM yyyy, hh:mm a');
 
           return RefreshIndicator(
-            color: AppColors.primary,
-            backgroundColor: AppColors.surface,
+            color: context.primaryColor,
+            backgroundColor: context.cardBg,
             onRefresh: () async => ref.refresh(leadDetailProvider(leadId)),
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: <Widget>[
-                // Header card
+                // Header profile card
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.cardBorderLime),
+                    color: context.cardBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: context.isDark
+                          ? const Color(0xFF1E2E25)
+                          : AppColors.cardBorderLime,
+                      width: 1.2,
+                    ),
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: Colors.black
+                            .withValues(alpha: context.isDark ? 0.3 : 0.05),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Column(
                     children: <Widget>[
@@ -71,11 +99,11 @@ class LeadDetailScreen extends ConsumerWidget {
                           CircleAvatar(
                             radius: 26,
                             backgroundColor:
-                                AppColors.primary.withValues(alpha: 0.15),
+                                context.primaryColor.withValues(alpha: 0.15),
                             child: Text(
                               lead.initials,
-                              style: const TextStyle(
-                                color: AppColors.primary,
+                              style: TextStyle(
+                                color: context.primaryColor,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 18,
                               ),
@@ -90,13 +118,14 @@ class LeadDetailScreen extends ConsumerWidget {
                                   lead.name,
                                   style: AppTypography.titleLarge.copyWith(
                                     fontWeight: FontWeight.bold,
+                                    color: context.textPrimary,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   lead.mobile,
                                   style: AppTypography.bodySmall.copyWith(
-                                    color: AppColors.textSecondary,
+                                    color: context.textSecondary,
                                   ),
                                 ),
                               ],
@@ -114,10 +143,13 @@ class LeadDetailScreen extends ConsumerWidget {
                               onPressed: () =>
                                   UrlLauncherHelper.call(lead.mobile),
                               icon: const Icon(Icons.call_rounded, size: 18),
-                              label: const Text('Call'),
+                              label: const Text('Call Customer'),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.primary,
-                                side: const BorderSide(color: AppColors.primary),
+                                foregroundColor: context.primaryColor,
+                                side: BorderSide(color: context.primaryColor),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                             ),
                           ),
@@ -127,10 +159,13 @@ class LeadDetailScreen extends ConsumerWidget {
                               onPressed: () =>
                                   _showStatusChangeDialog(context, ref, lead),
                               icon: const Icon(Icons.sync_alt_rounded, size: 18),
-                              label: const Text('Status'),
+                              label: const Text('Change Status'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
+                                backgroundColor: context.primaryColor,
                                 foregroundColor: AppColors.onPrimary,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                             ),
                           ),
@@ -141,26 +176,26 @@ class LeadDetailScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // Details grid
+                // Details card
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: AppColors.surface,
+                    color: context.cardBg,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.cardBorder),
+                    border: Border.all(color: context.cardBorderColor),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const Text(
+                      Text(
                         'Lead Information',
                         style: TextStyle(
-                          color: AppColors.textPrimary,
+                          color: context.textPrimary,
                           fontWeight: FontWeight.bold,
                           fontSize: 15,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       _DetailRow(
                         label: 'Interested Scheme',
                         value: lead.interestedScheme?.name ?? 'Not specified',
@@ -170,7 +205,7 @@ class LeadDetailScreen extends ConsumerWidget {
                         customValue: InrText(
                           lead.expectedAmount,
                           style: AppTypography.bodyMedium.copyWith(
-                            color: AppColors.primary,
+                            color: context.primaryColor,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -203,7 +238,7 @@ class LeadDetailScreen extends ConsumerWidget {
                                           ? AppColors.danger
                                           : (lead.isDueToday
                                               ? AppColors.warning
-                                              : AppColors.textPrimary),
+                                              : context.textPrimary),
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -218,10 +253,9 @@ class LeadDetailScreen extends ConsumerWidget {
                                     ),
                                 ],
                               )
-                            : const Text(
+                            : Text(
                                 'None scheduled',
-                                style:
-                                    TextStyle(color: AppColors.textSecondary),
+                                style: TextStyle(color: context.textSecondary),
                               ),
                       ),
                       _DetailRow(
@@ -236,19 +270,19 @@ class LeadDetailScreen extends ConsumerWidget {
                 // Notes section
                 if (lead.notes != null && lead.notes!.isNotEmpty) ...<Widget>[
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: context.cardBg,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.cardBorder),
+                      border: Border.all(color: context.cardBorderColor),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        const Text(
+                        Text(
                           'Notes & Activity',
                           style: TextStyle(
-                            color: AppColors.textPrimary,
+                            color: context.textPrimary,
                             fontWeight: FontWeight.bold,
                             fontSize: 15,
                           ),
@@ -257,7 +291,7 @@ class LeadDetailScreen extends ConsumerWidget {
                         Text(
                           lead.notes!,
                           style: AppTypography.bodySmall.copyWith(
-                            color: AppColors.textSecondary,
+                            color: context.textSecondary,
                             height: 1.5,
                           ),
                         ),
@@ -270,9 +304,9 @@ class LeadDetailScreen extends ConsumerWidget {
                 // Converted Customer details if available
                 if (lead.convertedCustomer != null) ...<Widget>[
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: context.cardBg,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: AppColors.success),
                     ),
@@ -294,7 +328,7 @@ class LeadDetailScreen extends ConsumerWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         _DetailRow(
                           label: 'Customer Code',
                           value: lead.convertedCustomer!.customerCode,
@@ -312,7 +346,8 @@ class LeadDetailScreen extends ConsumerWidget {
                 // Delete action (if permitted)
                 if (lead.canDelete)
                   OutlinedButton.icon(
-                    onPressed: () => _showDeleteConfirmDialog(context, ref, lead),
+                    onPressed: () =>
+                        _showDeleteConfirmDialog(context, ref, lead),
                     icon: const Icon(Icons.delete_outline_rounded,
                         color: AppColors.danger),
                     label: const Text(
@@ -321,7 +356,10 @@ class LeadDetailScreen extends ConsumerWidget {
                     ),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: AppColors.danger),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
               ],
@@ -336,7 +374,7 @@ class LeadDetailScreen extends ConsumerWidget {
       BuildContext context, WidgetRef ref, LeadModel lead) {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: AppColors.surfaceElevated,
+      backgroundColor: context.cardBg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -350,25 +388,29 @@ class LeadDetailScreen extends ConsumerWidget {
               children: <Widget>[
                 Text(
                   'Change Lead Status',
-                  style: AppTypography.titleMedium,
+                  style: AppTypography.titleMedium.copyWith(
+                    color: context.textPrimary,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 ...LeadStatus.values.map(
                   (LeadStatus s) => ListTile(
                     contentPadding: EdgeInsets.zero,
+                    leading: Icon(s.icon, color: s.color, size: 22),
                     title: Text(
                       s.label,
                       style: TextStyle(
                         color: s == lead.status
-                            ? AppColors.primary
-                            : AppColors.textPrimary,
+                            ? context.primaryColor
+                            : context.textPrimary,
                         fontWeight: s == lead.status
                             ? FontWeight.bold
                             : FontWeight.normal,
                       ),
                     ),
                     trailing: s == lead.status
-                        ? const Icon(Icons.check, color: AppColors.primary)
+                        ? Icon(Icons.check, color: context.primaryColor)
                         : null,
                     onTap: () async {
                       Navigator.pop(ctx);
@@ -406,15 +448,15 @@ class LeadDetailScreen extends ConsumerWidget {
       context: context,
       builder: (BuildContext ctx) {
         return AlertDialog(
-          backgroundColor: AppColors.surfaceElevated,
+          backgroundColor: context.cardBg,
           title: const Text('Delete Lead?'),
-          content: Text('Are you sure you want to delete "${lead.name}"?'),
+          content: Text('Are you sure you want to delete "${lead.name}"? This action cannot be undone.'),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: const Text('Cancel'),
             ),
-            TextButton(
+            FilledButton(
               onPressed: () async {
                 Navigator.pop(ctx);
                 try {
@@ -422,7 +464,10 @@ class LeadDetailScreen extends ConsumerWidget {
                       .read(leadMutationNotifierProvider.notifier)
                       .deleteLead(lead.id);
                   if (context.mounted) {
-                    context.pop();
+                    context.safePop(RouteNames.leads);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Lead deleted successfully')),
+                    );
                   }
                 } catch (e) {
                   if (context.mounted) {
@@ -432,10 +477,10 @@ class LeadDetailScreen extends ConsumerWidget {
                   }
                 }
               },
-              child: const Text(
-                'Delete',
-                style: TextStyle(color: AppColors.danger),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.danger,
               ),
+              child: const Text('Delete'),
             ),
           ],
         );
@@ -458,7 +503,7 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -467,7 +512,7 @@ class _DetailRow extends StatelessWidget {
             child: Text(
               label,
               style: AppTypography.bodySmall.copyWith(
-                color: AppColors.textSecondary,
+                color: context.textSecondary,
               ),
             ),
           ),
@@ -476,8 +521,8 @@ class _DetailRow extends StatelessWidget {
                 Text(
                   value ?? '',
                   style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w500,
+                    color: context.textPrimary,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
           ),

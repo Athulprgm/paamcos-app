@@ -8,8 +8,25 @@ class SecureStorageService {
 
   static const String tokenKey = 'multicred_agent_token';
   static const String cachedUserKey = 'multicred_agent_cached_user';
+  static const String themeModeKey = 'pristine_agent_theme_mode';
 
   final FlutterSecureStorage _storage;
+
+  Future<String?> readThemeMode() async {
+    try {
+      return await _storage.read(key: themeModeKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> writeThemeMode(String mode) async {
+    try {
+      await _storage.write(key: themeModeKey, value: mode);
+    } catch (_) {
+      // ignore
+    }
+  }
 
   Future<String?> readToken() async {
     try {

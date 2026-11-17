@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:multicred_agent/core/router/route_names.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
 import 'package:multicred_agent/core/theme/app_typography.dart';
+import 'package:multicred_agent/core/theme/theme_context.dart';
+import 'package:multicred_agent/core/widgets/app_shimmer.dart';
 import 'package:multicred_agent/core/widgets/error_retry_view.dart';
 import 'package:multicred_agent/core/widgets/inr_text.dart';
 import 'package:multicred_agent/core/widgets/status_badge.dart';
@@ -25,11 +27,9 @@ class AgentDashboardScreen extends ConsumerWidget {
         ref.watch(authNotifierProvider).valueOrNull;
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: context.scaffoldBg,
       body: summaryAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
+        loading: () => const DashboardSkeleton(),
         error: (Object err, _) => ErrorRetryView(
           title: 'Failed to load dashboard',
           error: err,
@@ -40,7 +40,7 @@ class AgentDashboardScreen extends ConsumerWidget {
 
           return RefreshIndicator(
             color: AppColors.primary,
-            backgroundColor: AppColors.surface,
+            backgroundColor: context.cardBg,
             onRefresh: () async => ref.refresh(dashboardSummaryProvider),
             child: ListView(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -65,10 +65,10 @@ class AgentDashboardScreen extends ConsumerWidget {
                     Expanded(
                       child: _QuickActionButton(
                         icon: Icons.group_add_rounded,
-                        label: 'Recruit',
-                        color: AppColors.surfaceElevated,
-                        textColor: AppColors.textPrimary,
-                        borderColor: AppColors.cardBorder,
+                        label: 'Recruit Agent',
+                        color: context.surfaceElevatedColor,
+                        textColor: context.textPrimary,
+                        borderColor: context.cardBorderColor,
                         onTap: () => context.push(RouteNames.downlineRecruit),
                       ),
                     ),
@@ -140,19 +140,26 @@ class _AgentWelcomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = context.isDark;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: <Color>[
-            AppColors.surfaceElevated,
-            AppColors.surface,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.cardBorderLime),
+        border: Border.all(
+          color: isDark ? const Color(0xFF1E2E25) : AppColors.cardBorderLime,
+          width: 1.2,
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.3)
+                : const Color(0x0A2D6A4F),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: <Widget>[
@@ -180,6 +187,7 @@ class _AgentWelcomeCard extends StatelessWidget {
                   agent.name,
                   style: AppTypography.titleMedium.copyWith(
                     fontWeight: FontWeight.w700,
+                    color: context.textPrimary,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -190,9 +198,10 @@ class _AgentWelcomeCard extends StatelessWidget {
                     Text(
                       agent.agentId,
                       style: AppTypography.caption.copyWith(
-                        color: AppColors.textSecondary,
+                        color: context.textSecondary,
                         fontSize: 12,
                         fontFamily: 'monospace',
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -200,15 +209,15 @@ class _AgentWelcomeCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.12),
+                        color: AppColors.primary.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         agent.rank.name,
-                        style: const TextStyle(
-                          color: AppColors.primary,
+                        style: TextStyle(
+                          color: context.primaryColor,
                           fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -220,7 +229,7 @@ class _AgentWelcomeCard extends StatelessWidget {
                       ? 'Branch: ${agent.branch!.name}'
                       : 'Free Field Agent',
                   style: AppTypography.caption.copyWith(
-                    color: AppColors.textMuted,
+                    color: context.textMuted,
                   ),
                 ),
               ],
@@ -251,30 +260,40 @@ class _QuickActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(12),
-          border: borderColor != null ? Border.all(color: borderColor!) : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Icon(icon, size: 20, color: textColor),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: textColor,
-                fontWeight: FontWeight.w700,
-                fontSize: 13.5,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 14),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(14),
+            border: borderColor != null ? Border.all(color: borderColor!) : null,
+            boxShadow: <BoxShadow>[
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
               ),
-            ),
-          ],
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Icon(icon, size: 20, color: textColor),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  color: textColor,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -296,22 +315,26 @@ class _CareerProgressBanner extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: context.cardBg,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.cardBorder),
+          border: Border.all(color: context.cardBorderColor),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Row(
               children: <Widget>[
-                const Icon(Icons.emoji_events_rounded,
-                    color: AppColors.primary, size: 20),
+                Icon(
+                  Icons.emoji_events_rounded,
+                  color: context.primaryColor,
+                  size: 20,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   'Career Progression',
                   style: AppTypography.titleSmall.copyWith(
                     fontWeight: FontWeight.bold,
+                    color: context.textPrimary,
                   ),
                 ),
                 const Spacer(),
@@ -324,16 +347,19 @@ class _CareerProgressBanner extends StatelessWidget {
                 Text(
                   'Rank: ${snapshot.currentRankName}',
                   style: AppTypography.bodySmall.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.textSecondary,
                   ),
                 ),
                 if (snapshot.nextRankName != null) ...<Widget>[
-                  const Icon(Icons.arrow_right_alt_rounded,
-                      color: AppColors.textMuted, size: 18),
+                  Icon(
+                    Icons.arrow_right_alt_rounded,
+                    color: context.textMuted,
+                    size: 18,
+                  ),
                   Text(
                     snapshot.nextRankName!,
                     style: AppTypography.bodySmall.copyWith(
-                      color: AppColors.primary,
+                      color: context.primaryColor,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -342,7 +368,7 @@ class _CareerProgressBanner extends StatelessWidget {
                 Text(
                   '${snapshot.progressPercentage.toStringAsFixed(0)}%',
                   style: AppTypography.titleSmall.copyWith(
-                    color: AppColors.primary,
+                    color: context.primaryColor,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -353,8 +379,8 @@ class _CareerProgressBanner extends StatelessWidget {
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
                 value: pct,
-                backgroundColor: AppColors.surfaceElevated,
-                color: AppColors.primary,
+                backgroundColor: context.surfaceElevatedColor,
+                color: context.primaryColor,
                 minHeight: 6,
               ),
             ),
@@ -414,7 +440,7 @@ class _DashboardKpiGrid extends StatelessWidget {
                 count: '${kpis.totalDownlines}',
                 subtext: 'Direct agents',
                 icon: Icons.groups_rounded,
-                iconColor: AppColors.primary,
+                iconColor: context.primaryColor,
               ),
             ),
           ],
@@ -442,24 +468,27 @@ class _KpiMetricCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder),
+        color: context.cardBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.cardBorderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Icon(icon, size: 18, color: iconColor),
-              const Spacer(),
-            ],
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: iconColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 18, color: iconColor),
           ),
           const SizedBox(height: 8),
           InrText(
             amount,
             style: AppTypography.titleLarge.copyWith(
               fontWeight: FontWeight.w700,
+              color: context.textPrimary,
             ),
             compact: true,
           ),
@@ -467,7 +496,7 @@ class _KpiMetricCard extends StatelessWidget {
           Text(
             title,
             style: AppTypography.caption.copyWith(
-              color: AppColors.textSecondary,
+              color: context.textSecondary,
             ),
           ),
         ],
@@ -496,33 +525,41 @@ class _KpiCountCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder),
+        color: context.cardBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.cardBorderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(icon, size: 18, color: iconColor),
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: iconColor.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 18, color: iconColor),
+          ),
           const SizedBox(height: 8),
           Text(
             count,
             style: AppTypography.titleLarge.copyWith(
               fontWeight: FontWeight.w700,
+              color: context.textPrimary,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             title,
             style: AppTypography.caption.copyWith(
-              color: AppColors.textSecondary,
+              color: context.textSecondary,
             ),
           ),
           const SizedBox(height: 1),
           Text(
             subtext,
             style: AppTypography.caption.copyWith(
-              color: AppColors.textMuted,
+              color: context.textMuted,
               fontSize: 10.5,
             ),
             maxLines: 1,
@@ -553,6 +590,7 @@ class _SectionHeader extends StatelessWidget {
           title,
           style: AppTypography.titleSmall.copyWith(
             fontWeight: FontWeight.bold,
+            color: context.textPrimary,
           ),
         ),
         if (badgeText != null) ...<Widget>[
@@ -576,10 +614,10 @@ class _SectionHeader extends StatelessWidget {
         const Spacer(),
         GestureDetector(
           onTap: onViewAll,
-          child: const Text(
+          child: Text(
             'View All',
             style: TextStyle(
-              color: AppColors.primary,
+              color: context.primaryColor,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
             ),
@@ -603,12 +641,12 @@ class _FollowUpCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: context.cardBg,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: overdue
               ? AppColors.danger.withValues(alpha: 0.5)
-              : AppColors.warning.withValues(alpha: 0.3),
+              : AppColors.warning.withValues(alpha: 0.4),
         ),
       ),
       child: Row(
@@ -627,12 +665,13 @@ class _FollowUpCard extends StatelessWidget {
                   lead.name,
                   style: AppTypography.titleSmall.copyWith(
                     fontWeight: FontWeight.w600,
+                    color: context.textPrimary,
                   ),
                 ),
                 Text(
                   '${lead.mobile} • ${lead.interestedScheme?.name ?? "General"}',
                   style: AppTypography.caption.copyWith(
-                    color: AppColors.textSecondary,
+                    color: context.textSecondary,
                   ),
                 ),
               ],
@@ -654,24 +693,24 @@ class _RecentLeadCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () => context.push(RouteNames.lead(lead.id)),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.cardBorder),
+          color: context.cardBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: context.cardBorderColor),
         ),
         child: Row(
           children: <Widget>[
             CircleAvatar(
               radius: 18,
-              backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+              backgroundColor: context.primaryColor.withValues(alpha: 0.12),
               child: Text(
                 lead.initials,
-                style: const TextStyle(
-                  color: AppColors.primary,
+                style: TextStyle(
+                  color: context.primaryColor,
                   fontWeight: FontWeight.bold,
                   fontSize: 12,
                 ),
@@ -686,12 +725,13 @@ class _RecentLeadCard extends StatelessWidget {
                     lead.name,
                     style: AppTypography.titleSmall.copyWith(
                       fontWeight: FontWeight.w600,
+                      color: context.textPrimary,
                     ),
                   ),
                   Text(
                     lead.mobile,
                     style: AppTypography.caption.copyWith(
-                      color: AppColors.textSecondary,
+                      color: context.textSecondary,
                     ),
                   ),
                 ],
@@ -705,7 +745,7 @@ class _RecentLeadCard extends StatelessWidget {
                     lead.expectedAmount,
                     style: AppTypography.label.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
+                      color: context.textPrimary,
                     ),
                     compact: true,
                   ),
@@ -729,14 +769,14 @@ class _RecentCommissionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () => context.push(RouteNames.commission(commission.id)),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(12),
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.cardBorder),
+          color: context.cardBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: context.cardBorderColor),
         ),
         child: Row(
           children: <Widget>[
@@ -761,12 +801,13 @@ class _RecentCommissionCard extends StatelessWidget {
                     commission.customerOrLeadName,
                     style: AppTypography.titleSmall.copyWith(
                       fontWeight: FontWeight.w600,
+                      color: context.textPrimary,
                     ),
                   ),
                   Text(
                     '${commission.scheme.name} • ${commission.depositNumber}',
                     style: AppTypography.caption.copyWith(
-                      color: AppColors.textSecondary,
+                      color: context.textSecondary,
                     ),
                   ),
                 ],

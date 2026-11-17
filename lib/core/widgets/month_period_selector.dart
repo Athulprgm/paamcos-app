@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:multicred_agent/core/theme/app_colors.dart';
 import 'package:multicred_agent/core/theme/app_typography.dart';
+import 'package:multicred_agent/core/theme/theme_context.dart';
 import 'package:multicred_agent/core/utils/date_period_utils.dart';
 
-/// Horizontal `YYYY-MM` period selector (newest first).
+/// Horizontal `YYYY-MM` period selector (newest first) with theme adaptation.
 class MonthPeriodSelector extends StatelessWidget {
   const MonthPeriodSelector({
     super.key,
@@ -50,30 +50,33 @@ class MonthPeriodSelector extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
                 color: selected
-                    ? AppColors.primary.withValues(alpha: 0.16)
-                    : AppColors.surface,
+                    ? context.primaryColor.withValues(alpha: 0.16)
+                    : context.cardBg,
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
                   color: selected
-                      ? AppColors.primary
-                      : AppColors.cardBorder,
+                      ? context.primaryColor
+                      : context.cardBorderColor,
+                  width: selected ? 1.4 : 1.0,
                 ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
                   if (selected) ...<Widget>[
-                    const Icon(Icons.circle,
-                        size: 7, color: AppColors.primary),
+                    Icon(Icons.circle,
+                        size: 7, color: context.primaryColor),
                     const SizedBox(width: 7),
                   ],
                   Text(
                     date == null ? value : _label.format(date),
                     style: AppTypography.label.copyWith(
                       color: selected
-                          ? AppColors.primary
-                          : AppColors.textSecondary,
+                          ? context.primaryColor
+                          : context.textSecondary,
                       fontSize: 12.5,
+                      fontWeight:
+                          selected ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
                 ],

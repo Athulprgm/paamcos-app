@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
 import 'package:multicred_agent/core/theme/app_theme.dart';
 import 'package:multicred_agent/core/theme/app_typography.dart';
+import 'package:multicred_agent/core/theme/theme_context.dart';
 import 'package:multicred_agent/core/utils/url_launcher_helper.dart';
 import 'package:multicred_agent/features/auth/data/models/agent_user_model.dart';
 
@@ -19,11 +20,21 @@ class HierarchyInfoCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: AppTheme.glassCard(),
+      decoration: AppTheme.glassCard(
+        isDark: context.isDark,
+        background: context.cardBg,
+        borderColor: context.cardBorderColor,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('REPORTING HIERARCHY', style: AppTypography.overline),
+          Text(
+            'REPORTING HIERARCHY',
+            style: AppTypography.overline.copyWith(
+              color: context.textMuted,
+              letterSpacing: 1.2,
+            ),
+          ),
           const SizedBox(height: 14),
           if (parent != null)
             _HierarchyRow(
@@ -40,10 +51,12 @@ class HierarchyInfoCard extends StatelessWidget {
           else
             Text(
               'No sponsor agent linked to this account.',
-              style: AppTypography.bodySmall,
+              style: AppTypography.bodySmall.copyWith(
+                color: context.textSecondary,
+              ),
             ),
           const SizedBox(height: 14),
-          const Divider(color: AppColors.cardBorder),
+          Divider(color: context.dividerColor),
           const SizedBox(height: 14),
           if (staff != null)
             _HierarchyRow(
@@ -62,7 +75,9 @@ class HierarchyInfoCard extends StatelessWidget {
           else
             Text(
               'No reporting staff assigned yet.',
-              style: AppTypography.bodySmall,
+              style: AppTypography.bodySmall.copyWith(
+                color: context.textSecondary,
+              ),
             ),
         ],
       ),
@@ -91,23 +106,34 @@ class _HierarchyRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Container(
-          width: 40,
-          height: 40,
+          width: 42,
+          height: 42,
           decoration: BoxDecoration(
             color: iconColor.withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: iconColor.withValues(alpha: 0.4)),
+            border: Border.all(color: iconColor.withValues(alpha: 0.35)),
           ),
           child: Icon(icon, size: 20, color: iconColor),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(title, style: AppTypography.titleSmall),
+              Text(
+                title,
+                style: AppTypography.titleSmall.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: context.textPrimary,
+                ),
+              ),
               const SizedBox(height: 3),
-              Text(subtitle, style: AppTypography.caption),
+              Text(
+                subtitle,
+                style: AppTypography.caption.copyWith(
+                  color: context.textSecondary,
+                ),
+              ),
             ],
           ),
         ),
@@ -117,7 +143,7 @@ class _HierarchyRow extends StatelessWidget {
             tooltip: 'Call $title',
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.call_rounded,
-                size: 18, color: AppColors.success),
+                size: 20, color: AppColors.success),
           ),
       ],
     );

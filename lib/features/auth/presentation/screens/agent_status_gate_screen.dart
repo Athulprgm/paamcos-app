@@ -4,6 +4,7 @@ import 'package:multicred_agent/core/errors/app_exception.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
 import 'package:multicred_agent/core/theme/app_theme.dart';
 import 'package:multicred_agent/core/theme/app_typography.dart';
+import 'package:multicred_agent/core/theme/theme_context.dart';
 import 'package:multicred_agent/core/utils/date_period_utils.dart';
 import 'package:multicred_agent/core/utils/url_launcher_helper.dart';
 import 'package:multicred_agent/features/auth/data/models/agent_user_model.dart';
@@ -21,14 +22,16 @@ class AgentStatusGateScreen extends ConsumerWidget {
 
     if (agent == null) {
       // Mid-logout or bootstrap frame.
-      return const Scaffold(
-        backgroundColor: AppColors.scaffoldBackground,
-        body: Center(child: CircularProgressIndicator()),
+      return Scaffold(
+        backgroundColor: context.scaffoldBg,
+        body: const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
       );
     }
 
     return Scaffold(
-      backgroundColor: AppColors.scaffoldBackground,
+      backgroundColor: context.scaffoldBg,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -86,19 +89,31 @@ class _GateShell extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             Container(
-              width: 62,
-              height: 62,
+              width: 64,
+              height: 64,
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: context.cardBg,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.cardBorderLime),
+                border: Border.all(
+                  color: context.isDark
+                      ? AppColors.primary.withValues(alpha: 0.4)
+                      : AppColors.cardBorderLime,
+                  width: 1.5,
+                ),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.15),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: const Center(
                 child: Text(
                   'M',
                   style: TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w900,
                     color: AppColors.primary,
                   ),
                 ),
@@ -108,8 +123,13 @@ class _GateShell extends ConsumerWidget {
         ),
         const SizedBox(height: 22),
         Container(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 26),
-          decoration: AppTheme.glassCard(radius: 22),
+          padding: const EdgeInsets.fromLTRB(22, 26, 22, 26),
+          decoration: AppTheme.glassCard(
+            radius: 24,
+            isDark: context.isDark,
+            background: context.cardBg,
+            borderColor: context.cardBorderColor,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -124,11 +144,29 @@ class _GateShell extends ConsumerWidget {
                 child: Icon(icon, color: iconColor, size: 36),
               ),
               const SizedBox(height: 18),
-              Text(eyebrow, style: AppTypography.overline),
+              Text(
+                eyebrow,
+                style: AppTypography.overline.copyWith(
+                  color: context.textMuted,
+                  letterSpacing: 1.2,
+                ),
+              ),
               const SizedBox(height: 6),
-              Text(title, style: AppTypography.headline),
+              Text(
+                title,
+                style: AppTypography.headline.copyWith(
+                  color: context.textPrimary,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const SizedBox(height: 8),
-              Text(subtitle, style: AppTypography.bodySmall.copyWith(height: 1.5)),
+              Text(
+                subtitle,
+                style: AppTypography.bodySmall.copyWith(
+                  color: context.textSecondary,
+                  height: 1.5,
+                ),
+              ),
               const SizedBox(height: 20),
               ...children,
             ],
@@ -136,11 +174,13 @@ class _GateShell extends ConsumerWidget {
         ),
         const SizedBox(height: 20),
         _LogoutButton(checking: checking),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Text(
           'Signed in as ${agent.agentId} • ${agent.rank.name}',
           textAlign: TextAlign.center,
-          style: AppTypography.caption,
+          style: AppTypography.caption.copyWith(
+            color: context.textMuted,
+          ),
         ),
       ],
     );
@@ -159,24 +199,37 @@ class _InfoRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.04),
+        color: context.isDark
+            ? const Color(0xFF16221C)
+            : const Color(0xFFF9FAFB),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: context.cardBorderColor),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (icon != null) ...<Widget>[
-            Icon(icon, size: 16, color: AppColors.textMuted),
+            Icon(icon, size: 18, color: context.textMuted),
             const SizedBox(width: 10),
           ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(label.toUpperCase(), style: AppTypography.overline),
+                Text(
+                  label.toUpperCase(),
+                  style: AppTypography.overline.copyWith(
+                    color: context.textMuted,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(value, style: AppTypography.bodyMedium),
+                Text(
+                  value,
+                  style: AppTypography.bodyMedium.copyWith(
+                    color: context.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),
@@ -205,6 +258,12 @@ class _LogoutButton extends ConsumerWidget {
             )
           : const Icon(Icons.logout_rounded, size: 18),
       label: Text(checking ? 'Checking…' : 'Logout'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: context.textSecondary,
+        side: BorderSide(color: context.cardBorderColor),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+      ),
     );
   }
 }
@@ -271,17 +330,28 @@ class _PendingCard extends ConsumerWidget {
         const SizedBox(height: 18),
         FilledButton.icon(
           onPressed: refreshing ? null : checkStatus,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
           icon: refreshing
               ? const SizedBox(
                   width: 18,
                   height: 18,
                   child: CircularProgressIndicator(
                     strokeWidth: 2.2,
-                    color: AppColors.onPrimary,
+                    color: Colors.white,
                   ),
                 )
               : const Icon(Icons.refresh_rounded, size: 18),
-          label: Text(refreshing ? 'Checking…' : 'Check Verification Status'),
+          label: Text(
+            refreshing ? 'Checking…' : 'Check Verification Status',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
         ),
       ],
     );
@@ -317,18 +387,28 @@ class _InactiveCard extends ConsumerWidget {
           'reporting staff or branch office to reactivate access.',
       children: <Widget>[
         Container(
-          padding: const EdgeInsets.all(14),
-          decoration: AppTheme.softTint(AppColors.info, alpha: 0.10),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.info.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.info.withValues(alpha: 0.3)),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('CONTACT FOR REACTIVATION', style: AppTypography.overline),
+              Text(
+                'CONTACT FOR REACTIVATION',
+                style: AppTypography.overline.copyWith(
+                  color: AppColors.info,
+                  letterSpacing: 1.1,
+                ),
+              ),
               const SizedBox(height: 10),
               Row(
                 children: <Widget>[
                   Container(
-                    width: 42,
-                    height: 42,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
                       color: AppColors.info.withValues(alpha: 0.16),
                       shape: BoxShape.circle,
@@ -336,7 +416,7 @@ class _InactiveCard extends ConsumerWidget {
                     child: const Icon(
                       Icons.person_outline_rounded,
                       color: AppColors.info,
-                      size: 22,
+                      size: 24,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -344,10 +424,21 @@ class _InactiveCard extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(contactName, style: AppTypography.titleSmall),
+                        Text(
+                          contactName,
+                          style: AppTypography.titleSmall.copyWith(
+                            color: context.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         if (designation.isNotEmpty) ...<Widget>[
                           const SizedBox(height: 2),
-                          Text(designation, style: AppTypography.caption),
+                          Text(
+                            designation,
+                            style: AppTypography.caption.copyWith(
+                              color: context.textSecondary,
+                            ),
+                          ),
                         ],
                       ],
                     ),
@@ -371,6 +462,13 @@ class _InactiveCard extends ConsumerWidget {
                     },
                     icon: const Icon(Icons.call_rounded, size: 17),
                     label: Text(phone),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.info,
+                      side: const BorderSide(color: AppColors.info),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -415,8 +513,12 @@ class _RejectedCard extends ConsumerWidget {
       children: <Widget>[
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: AppTheme.softTint(AppColors.danger, alpha: 0.13),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.danger.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.danger.withValues(alpha: 0.35)),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -425,12 +527,16 @@ class _RejectedCard extends ConsumerWidget {
                   const Icon(
                     Icons.info_outline_rounded,
                     color: AppColors.danger,
-                    size: 17,
+                    size: 18,
                   ),
                   const SizedBox(width: 8),
-                  Text('REASON', style: AppTypography.overline.copyWith(
-                    color: AppColors.danger,
-                  )),
+                  Text(
+                    'REASON',
+                    style: AppTypography.overline.copyWith(
+                      color: AppColors.danger,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -439,7 +545,10 @@ class _RejectedCard extends ConsumerWidget {
                         agent.rejectionReason!.trim().isEmpty)
                     ? 'No reason was provided. Please contact your branch office.'
                     : agent.rejectionReason!,
-                style: AppTypography.bodyMedium.copyWith(height: 1.5),
+                style: AppTypography.bodyMedium.copyWith(
+                  color: context.textPrimary,
+                  height: 1.5,
+                ),
               ),
             ],
           ),
