@@ -1,0 +1,13 @@
+targets:
+  $default:
+    builders:
+      json_serializable:
+        options:
+          field_rename: snake
+          explicit_to_json: true
+      freezed:
+        options:
+          # `field_rename: snake` is applied by the json_serializable builder
+          # (freezed delegates serialization to it).
+          copy_with: true
+          equal: true
