@@ -156,10 +156,10 @@ class _HeaderSection extends ConsumerWidget {
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', //
   ];
 
-  String get _firstName {
+  String get _fullName {
     final String full = agent.fullName.trim();
     if (full.isEmpty) return 'Agent';
-    return full.split(RegExp(r'\s+')).first;
+    return full;
   }
 
   String get _today {
@@ -226,29 +226,41 @@ class _HeaderSection extends ConsumerWidget {
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(
-                '${_greeting(context)}, $_firstName 👋',
-                maxLines: 1,
+                '${_greeting(context)} 👋',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: context.textSecondary,
+                  height: 1.1,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                _fullName,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: 'Space Grotesk',
-                  fontSize: 20,
+                  fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
+                  letterSpacing: -0.3,
                   color: context.textPrimary,
                   height: 1.15,
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Row(
                 children: <Widget>[
                   Icon(
                     Icons.calendar_today_rounded,
-                    size: 12,
+                    size: 11,
                     color: isDark ? AppColors.accentLime : AppColors.primary,
                   ),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 4),
                   Flexible(
                     child: Text(
                       _today,
@@ -256,7 +268,7 @@ class _HeaderSection extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: 'Inter',
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: FontWeight.w500,
                         color: context.textSecondary,
                       ),

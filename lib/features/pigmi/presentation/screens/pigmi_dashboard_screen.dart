@@ -1053,21 +1053,33 @@ class _PigmiContinuousHeaderSection extends ConsumerWidget {
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               Text(
-                '$greet, $agentName',
-                maxLines: 1,
+                '$greet 👋',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: heroMuted,
+                  height: 1.1,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                agentName,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: 'Space Grotesk',
-                  fontSize: 18,
+                  fontSize: 17,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.3,
                   color: heroInk,
-                  height: 1.2,
+                  height: 1.15,
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Row(
                 children: <Widget>[
                   Icon(
