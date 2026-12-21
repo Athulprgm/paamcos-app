@@ -2,17 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:multicred_agent/core/errors/app_exception.dart';
 import 'package:multicred_agent/core/router/route_names.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
-import 'package:multicred_agent/core/theme/app_typography.dart';
 import 'package:multicred_agent/core/theme/theme_context.dart';
-import 'package:multicred_agent/core/utils/date_period_utils.dart';
 import 'package:multicred_agent/core/utils/nav_extensions.dart';
+import 'package:multicred_agent/core/utils/responsive_layout.dart';
 import 'package:multicred_agent/core/utils/url_launcher_helper.dart';
 import 'package:multicred_agent/core/widgets/app_shimmer.dart';
 import 'package:multicred_agent/core/widgets/error_retry_view.dart';
-import 'package:multicred_agent/core/widgets/inr_text.dart';
-import 'package:multicred_agent/core/widgets/status_badge.dart';
 import 'package:multicred_agent/features/leads/data/models/lead_model.dart';
 import 'package:multicred_agent/features/leads/providers/leads_provider.dart';
 
@@ -21,37 +19,79 @@ class LeadDetailScreen extends ConsumerWidget {
 
   final int leadId;
 
+  void _showUpdateStatusModal(BuildContext context, WidgetRef ref, LeadModel lead) {
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: context.cardBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext ctx) {
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+          ),
+          child: _UpdateStatusSheetContent(lead: lead),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AsyncValue<LeadModel> leadAsync =
         ref.watch(leadDetailProvider(leadId));
 
     return Scaffold(
-      backgroundColor: context.scaffoldBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: context.cardBg,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => context.safePop(RouteNames.leads),
+        elevation: 0,
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 12),
+          child: Container(
+            decoration: BoxDecoration(
+              color: context.cardBg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: context.cardBorderColor),
+            ),
+            child: IconButton(
+              icon: Icon(Icons.arrow_back_ios_new_rounded,
+                  size: 18, color: context.textPrimary),
+              onPressed: () => context.safePop(RouteNames.leads),
+            ),
+          ),
         ),
         title: Text(
-          'Lead Details',
-          style: AppTypography.titleLarge.copyWith(
+          'Lead',
+          style: TextStyle(
+            fontFamily: 'Space Grotesk',
             color: context.textPrimary,
             fontWeight: FontWeight.w700,
+            fontSize: 20,
           ),
         ),
         actions: <Widget>[
           leadAsync.maybeWhen(
-            data: (LeadModel lead) => IconButton(
-              icon: Icon(Icons.edit_outlined, color: context.primaryColor),
-              tooltip: 'Edit Lead',
-              onPressed: () => context.push(RouteNames.leadEditOf(lead.id)),
+            data: (LeadModel lead) => Container(
+              margin: const EdgeInsets.only(right: 16),
+              decoration: BoxDecoration(
+                color: context.cardBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: context.cardBorderColor),
+              ),
+              child: IconButton(
+                icon: Icon(Icons.edit_outlined,
+                    size: 20, color: context.textPrimary),
+                tooltip: 'Edit Lead',
+                onPressed: () => context.push(RouteNames.leadEditOf(lead.id)),
+              ),
             ),
             orElse: () => const SizedBox.shrink(),
           ),
-          const SizedBox(width: 8),
         ],
       ),
       body: leadAsync.when(
@@ -62,469 +102,681 @@ class LeadDetailScreen extends ConsumerWidget {
           onRetry: () => ref.refresh(leadDetailProvider(leadId)),
         ),
         data: (LeadModel lead) {
-          final DateFormat dateFmt = DateFormat('dd MMM yyyy, hh:mm a');
+          final String addedDate = DateFormat('d MMM yyyy').format(lead.createdAt);
 
-          return RefreshIndicator(
-            color: context.primaryColor,
-            backgroundColor: context.cardBg,
-            onRefresh: () async => ref.refresh(leadDetailProvider(leadId)),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: <Widget>[
-                // Header profile card
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: context.cardBg,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: context.isDark
-                          ? const Color(0xFF1E2E25)
-                          : AppColors.cardBorderLime,
-                      width: 1.2,
-                    ),
-                    boxShadow: <BoxShadow>[
-                      BoxShadow(
-                        color: Colors.black
-                            .withValues(alpha: context.isDark ? 0.3 : 0.05),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Column(
+          return ResponsiveLayout.constrainWidth(
+            context,
+            child: Column(
+            children: <Widget>[
+              Expanded(
+                child: RefreshIndicator(
+                  color: AppColors.ink,
+                  backgroundColor: AppColors.accentLime,
+                  onRefresh: () async => ref.refresh(leadDetailProvider(leadId)),
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
                     children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          CircleAvatar(
-                            radius: 26,
-                            backgroundColor:
-                                context.primaryColor.withValues(alpha: 0.15),
-                            child: Text(
-                              lead.initials,
-                              style: TextStyle(
-                                color: context.primaryColor,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 18,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                      // Card 1: Avatar, Name, Mobile, Badge & Buttons
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: context.cardBg,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: context.cardBorderColor, width: 1),
+                        ),
+                        child: Column(
+                          children: <Widget>[
+                            Row(
                               children: <Widget>[
-                                Text(
-                                  lead.name,
-                                  style: AppTypography.titleLarge.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: context.textPrimary,
+                                Container(
+                                  width: 60,
+                                  height: 60,
+                                  decoration: BoxDecoration(
+                                    color: context.isDark ? const Color(0xFF1C2722) : const Color(0xFFEBE6D9),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    lead.initials.isNotEmpty
+                                        ? lead.initials
+                                        : 'MJ',
+                                    style: TextStyle(
+                                      fontFamily: 'Space Grotesk',
+                                      color: context.isDark ? AppColors.accentLime : AppColors.ink,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 20,
+                                    ),
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  lead.mobile,
-                                  style: AppTypography.bodySmall.copyWith(
-                                    color: context.textSecondary,
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        lead.name,
+                                        style: TextStyle(
+                                          fontFamily: 'Space Grotesk',
+                                          fontWeight: FontWeight.w700,
+                                          color: context.textPrimary,
+                                          fontSize: 20,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        lead.mobile,
+                                        style: TextStyle(
+                                          fontFamily: 'Inter',
+                                          color: context.textMuted,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.accentLime,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    lead.status.label,
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.ink,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
-                          ),
-                          StatusBadge.lead(lead.status),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      // Action buttons
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () =>
-                                  UrlLauncherHelper.call(lead.mobile),
-                              icon: const Icon(Icons.call_rounded, size: 18),
-                              label: const Text('Call Customer'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: context.primaryColor,
-                                side: BorderSide(color: context.primaryColor),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: () =>
-                                  _showStatusChangeDialog(context, ref, lead),
-                              icon: const Icon(Icons.sync_alt_rounded, size: 18),
-                              label: const Text('Change Status'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: context.primaryColor,
-                                foregroundColor: AppColors.onPrimary,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Details card
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: context.cardBg,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: context.cardBorderColor),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        'Lead Information',
-                        style: TextStyle(
-                          color: context.textPrimary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      _DetailRow(
-                        label: 'Interested Scheme',
-                        value: lead.interestedScheme?.name ?? 'Not specified',
-                      ),
-                      _DetailRow(
-                        label: 'Expected Deposit',
-                        customValue: InrText(
-                          lead.expectedAmount,
-                          style: AppTypography.bodyMedium.copyWith(
-                            color: context.primaryColor,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      _DetailRow(
-                        label: 'Assigned Branch',
-                        value: lead.branch?.name ?? 'Not assigned',
-                      ),
-                      if (lead.email != null && lead.email!.isNotEmpty)
-                        _DetailRow(
-                          label: 'Email',
-                          value: lead.email!,
-                        ),
-                      if (lead.address != null && lead.address!.isNotEmpty)
-                        _DetailRow(
-                          label: 'Address',
-                          value: lead.address!,
-                        ),
-                      _DetailRow(
-                        label: 'Follow-up Date',
-                        customValue: lead.followUpDate != null
-                            ? Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: <Widget>[
-                                  Text(
-                                    DatePeriodUtils.formatDate(
-                                        lead.followUpDate!),
-                                    style: TextStyle(
-                                      color: lead.isOverdue
-                                          ? AppColors.danger
-                                          : (lead.isDueToday
-                                              ? AppColors.warning
-                                              : context.textPrimary),
-                                      fontWeight: FontWeight.w600,
+                            const SizedBox(height: 20),
+                            // Action buttons row (Call & WhatsApp)
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () =>
+                                        UrlLauncherHelper.call(lead.mobile),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: AppColors.surface,
+                                      foregroundColor: AppColors.ink,
+                                      side: const BorderSide(
+                                          color: AppColors.ink, width: 1),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 12),
                                     ),
-                                  ),
-                                  if (lead.isOverdue)
-                                    const Text(
-                                      ' (Overdue)',
+                                    child: const Text(
+                                      'Call',
                                       style: TextStyle(
-                                        color: AppColors.danger,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
+                                        fontFamily: 'Space Grotesk',
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.ink,
                                       ),
                                     ),
-                                ],
-                              )
-                            : Text(
-                                'None scheduled',
-                                style: TextStyle(color: context.textSecondary),
-                              ),
-                      ),
-                      _DetailRow(
-                        label: 'Created On',
-                        value: dateFmt.format(lead.createdAt.toLocal()),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Notes section
-                if (lead.notes != null && lead.notes!.isNotEmpty) ...<Widget>[
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: context.cardBg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: context.cardBorderColor),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          'Notes & Activity',
-                          style: TextStyle(
-                            color: context.textPrimary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          lead.notes!,
-                          style: AppTypography.bodySmall.copyWith(
-                            color: context.textSecondary,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-
-                // Converted Customer details if available
-                if (lead.convertedCustomer != null) ...<Widget>[
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: context.cardBg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.success),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        const Row(
-                          children: <Widget>[
-                            Icon(Icons.check_circle_rounded,
-                                color: AppColors.success, size: 20),
-                            SizedBox(width: 8),
-                            Text(
-                              'Converted Customer',
-                              style: TextStyle(
-                                color: AppColors.success,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                              ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () =>
+                                        UrlLauncherHelper.whatsapp(lead.mobile),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: AppColors.surface,
+                                      foregroundColor: AppColors.ink,
+                                      side: const BorderSide(
+                                          color: AppColors.ink, width: 1),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 12),
+                                    ),
+                                    child: const Text(
+                                      'WhatsApp',
+                                      style: TextStyle(
+                                        fontFamily: 'Space Grotesk',
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        _DetailRow(
-                          label: 'Customer Code',
-                          value: lead.convertedCustomer!.customerCode,
-                        ),
-                        _DetailRow(
-                          label: 'Customer Name',
-                          value: lead.convertedCustomer!.name,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
+                      ),
+                      const SizedBox(height: 16),
 
-                // Delete action (if permitted)
-                if (lead.canDelete)
-                  OutlinedButton.icon(
-                    onPressed: () =>
-                        _showDeleteConfirmDialog(context, ref, lead),
-                    icon: const Icon(Icons.delete_outline_rounded,
-                        color: AppColors.danger),
-                    label: const Text(
-                      'Delete Lead',
-                      style: TextStyle(color: AppColors.danger),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppColors.danger),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      // Card 2: Details List (Location, Product interest, Added, Notes)
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: context.cardBg,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: context.cardBorderColor, width: 1),
+                        ),
+                        child: Column(
+                          children: <Widget>[
+                            _InfoRow(
+                                label: 'Location',
+                                value: lead.address ?? 'Satara'),
+                            Divider(height: 24, color: context.cardBorderColor),
+                            _InfoRow(
+                                label: 'Product interest',
+                                value: lead.interestedScheme?.name ?? '—'),
+                            Divider(height: 24, color: context.cardBorderColor),
+                            _InfoRow(label: 'Added', value: addedDate),
+                            Divider(height: 24, color: context.cardBorderColor),
+                            _InfoRow(
+                                label: 'Notes',
+                                value: (lead.notes?.isNotEmpty == true)
+                                    ? lead.notes!
+                                    : '—'),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Section: Status timeline
+                      Text(
+                        'Status timeline',
+                        style: TextStyle(
+                          fontFamily: 'Space Grotesk',
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: context.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Dynamic Vertical Timeline
+                      _StatusTimelineList(lead: lead),
+                      const SizedBox(height: 32),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Bottom Sticky Update Status Button
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: ElevatedButton(
+                    onPressed: () => _showUpdateStatusModal(context, ref, lead),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.accentLime,
+                      foregroundColor: AppColors.ink,
+                      elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(18),
                       ),
                     ),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  void _showStatusChangeDialog(
-      BuildContext context, WidgetRef ref, LeadModel lead) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: context.cardBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (BuildContext ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Change Lead Status',
-                  style: AppTypography.titleMedium.copyWith(
-                    color: context.textPrimary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ...LeadStatus.values.map(
-                  (LeadStatus s) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(s.icon, color: s.color, size: 22),
-                    title: Text(
-                      s.label,
+                    child: const Text(
+                      'Update status',
                       style: TextStyle(
-                        color: s == lead.status
-                            ? context.primaryColor
-                            : context.textPrimary,
-                        fontWeight: s == lead.status
-                            ? FontWeight.bold
-                            : FontWeight.normal,
+                        fontFamily: 'Space Grotesk',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
                       ),
                     ),
-                    trailing: s == lead.status
-                        ? Icon(Icons.check, color: context.primaryColor)
-                        : null,
-                    onTap: () async {
-                      Navigator.pop(ctx);
-                      try {
-                        await ref
-                            .read(leadMutationNotifierProvider.notifier)
-                            .quickStatus(lead.id, s);
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                                content: Text('Status updated to ${s.label}')),
-                          );
-                        }
-                      } catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Failed: $e')),
-                          );
-                        }
-                      }
-                    },
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
-    );
-  }
+    ),
+  );
+}
+}
 
-  void _showDeleteConfirmDialog(
-      BuildContext context, WidgetRef ref, LeadModel lead) {
-    showDialog<void>(
-      context: context,
-      builder: (BuildContext ctx) {
-        return AlertDialog(
-          backgroundColor: context.cardBg,
-          title: const Text('Delete Lead?'),
-          content: Text('Are you sure you want to delete "${lead.name}"? This action cannot be undone.'),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                try {
-                  await ref
-                      .read(leadMutationNotifierProvider.notifier)
-                      .deleteLead(lead.id);
-                  if (context.mounted) {
-                    context.safePop(RouteNames.leads);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Lead deleted successfully')),
-                    );
-                  }
-                } catch (e) {
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Delete failed: $e')),
-                    );
-                  }
-                }
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.danger,
-              ),
-              child: const Text('Delete'),
-            ),
-          ],
-        );
-      },
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: <Widget>[
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: context.textMuted,
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontFamily: 'Space Grotesk',
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: context.textPrimary,
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _DetailRow extends StatelessWidget {
-  const _DetailRow({
-    required this.label,
-    this.value,
-    this.customValue,
+class _StatusTimelineList extends StatelessWidget {
+  const _StatusTimelineList({required this.lead});
+
+  final LeadModel lead;
+
+  @override
+  Widget build(BuildContext context) {
+    final String createdDateStr = DateFormat('d MMM').format(lead.createdAt);
+    final String followUpDateStr = lead.followUpDate != null
+        ? DateFormat('d MMM').format(lead.followUpDate!)
+        : '';
+
+    final List<_TimelineItem> items = <_TimelineItem>[];
+
+    // Current status (active stage)
+    items.add(
+      _TimelineItem(
+        title: lead.status.label,
+        date: followUpDateStr.isNotEmpty ? followUpDateStr : createdDateStr,
+        isLime: true,
+      ),
+    );
+
+    // Follow-up node (if followUpDate exists and status is not newLead)
+    if (lead.followUpDate != null && lead.status != LeadStatus.newLead) {
+      items.add(
+        _TimelineItem(
+          title: 'Follow-up',
+          date: followUpDateStr,
+          isLime: false,
+        ),
+      );
+    }
+
+    // Lead added node (always present)
+    items.add(
+      _TimelineItem(
+        title: 'Lead added',
+        date: createdDateStr,
+        isLime: false,
+      ),
+    );
+
+    return Column(
+      children: List<Widget>.generate(items.length, (int i) {
+        final _TimelineItem item = items[i];
+        final bool isLast = i == items.length - 1;
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            SizedBox(
+              width: 32,
+              child: Column(
+                children: <Widget>[
+                  Container(
+                    width: 20,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: item.isLime
+                          ? AppColors.accentLime
+                          : (context.isDark ? Colors.white38 : AppColors.ink),
+                      shape: BoxShape.circle,
+                    ),
+                    child: item.isLime
+                        ? Center(
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: AppColors.ink,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                  if (!isLast)
+                    Container(
+                      width: 2,
+                      height: 36,
+                      color: context.isDark ? context.cardBorderColor : AppColors.ink,
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: <Widget>[
+                    Text(
+                      item.title,
+                      style: TextStyle(
+                        fontFamily: 'Space Grotesk',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: context.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      item.date,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        color: context.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+class _TimelineItem {
+  const _TimelineItem({
+    required this.title,
+    required this.date,
+    required this.isLime,
   });
 
-  final String label;
-  final String? value;
-  final Widget? customValue;
+  final String title;
+  final String date;
+  final bool isLime;
+}
+
+/// Dynamic Bottom Sheet to quickly update lead status from detail screen.
+class _UpdateStatusSheetContent extends ConsumerStatefulWidget {
+  const _UpdateStatusSheetContent({required this.lead});
+
+  final LeadModel lead;
+
+  @override
+  ConsumerState<_UpdateStatusSheetContent> createState() =>
+      __UpdateStatusSheetContentState();
+}
+
+class __UpdateStatusSheetContentState
+    extends ConsumerState<_UpdateStatusSheetContent> {
+  late LeadStatus _selectedStatus;
+  DateTime? _followUpDate;
+  late final TextEditingController _noteController;
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedStatus = widget.lead.status;
+    _followUpDate = widget.lead.followUpDate;
+    _noteController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickFollowUpDate() async {
+    final DateTime now = DateTime.now();
+    final DateTime initial = _followUpDate ?? now;
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: now.subtract(const Duration(days: 365)),
+      lastDate: now.add(const Duration(days: 3650)),
+    );
+    if (picked != null) {
+      setState(() => _followUpDate = picked);
+    }
+  }
+
+  Future<void> _submit() async {
+    setState(() => _isLoading = true);
+    try {
+      await ref.read(leadMutationNotifierProvider.notifier).quickStatus(
+            widget.lead.id,
+            _selectedStatus,
+            followUpDate: _followUpDate,
+            note: _noteController.text.trim().isEmpty
+                ? null
+                : _noteController.text.trim(),
+          );
+
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Lead status updated to ${_selectedStatus.label}'),
+          backgroundColor: AppColors.ink,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final String errorMessage =
+          e is AppException ? e.userFriendlyMessage : '$e';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Update failed: $errorMessage'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          SizedBox(
-            width: 140,
-            child: Text(
-              label,
-              style: AppTypography.bodySmall.copyWith(
-                color: context.textSecondary,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: <Widget>[
+              Text(
+                'Update Lead Status',
+                style: TextStyle(
+                  fontFamily: 'Space Grotesk',
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: context.textPrimary,
+                ),
+              ),
+              IconButton(
+                icon: Icon(Icons.close_rounded, color: context.textMuted),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Status Selector Chips
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: LeadStatus.values.map((LeadStatus s) {
+                final bool isSelected = s == _selectedStatus;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: GestureDetector(
+                    onTap: () => setState(() => _selectedStatus = s),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? (context.isDark ? AppColors.accentLime : AppColors.ink)
+                            : context.cardBg,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: isSelected
+                              ? (context.isDark ? AppColors.accentLime : AppColors.ink)
+                              : context.cardBorderColor,
+                        ),
+                      ),
+                      child: Text(
+                        s.label,
+                        style: TextStyle(
+                          fontFamily: 'Space Grotesk',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: isSelected
+                              ? (context.isDark ? AppColors.ink : Colors.white)
+                              : context.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Follow up date selector
+          GestureDetector(
+            onTap: _pickFollowUpDate,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: context.cardBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: context.cardBorderColor),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(Icons.calendar_today_rounded,
+                      size: 18, color: context.textMuted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _followUpDate != null
+                          ? 'Follow-up: ${DateFormat('yyyy-MM-dd').format(_followUpDate!)}'
+                          : 'Set next follow-up date (optional)',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 14,
+                        color: _followUpDate != null
+                            ? context.textPrimary
+                            : context.textMuted,
+                      ),
+                    ),
+                  ),
+                  if (_followUpDate != null)
+                    GestureDetector(
+                      onTap: () => setState(() => _followUpDate = null),
+                      child: Icon(Icons.close_rounded,
+                          size: 18, color: context.textMuted),
+                    ),
+                ],
               ),
             ),
           ),
-          Expanded(
-            child: customValue ??
-                Text(
-                  value ?? '',
-                  style: AppTypography.bodySmall.copyWith(
-                    color: context.textPrimary,
-                    fontWeight: FontWeight.w600,
-                  ),
+          const SizedBox(height: 12),
+
+          // Optional Note input
+          TextField(
+            controller: _noteController,
+            style: TextStyle(
+              fontFamily: 'Inter',
+              color: context.textPrimary,
+              fontSize: 14,
+            ),
+            decoration: InputDecoration(
+              hintText: 'Add note / remark (optional)',
+              hintStyle: TextStyle(
+                fontFamily: 'Inter',
+                color: context.textMuted,
+                fontSize: 14,
+              ),
+              filled: true,
+              fillColor: context.cardBg,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: context.cardBorderColor),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: context.cardBorderColor),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                    color: context.isDark ? AppColors.accentLime : AppColors.ink,
+                    width: 1.5),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+
+          // Save Button
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: ElevatedButton(
+              onPressed: _isLoading ? null : _submit,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.accentLime,
+                foregroundColor: AppColors.ink,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
+              ),
+              child: _isLoading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.ink,
+                      ),
+                    )
+                  : const Text(
+                      'Save Status',
+                      style: TextStyle(
+                        fontFamily: 'Space Grotesk',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
+                    ),
+            ),
           ),
         ],
       ),

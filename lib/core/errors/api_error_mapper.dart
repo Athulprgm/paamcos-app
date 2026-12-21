@@ -53,6 +53,10 @@ class ApiErrorMapper {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:
       case DioExceptionType.receiveTimeout:
+        return const AppException.network(
+          message:
+              'Request timed out — please check collection history before retrying.',
+        );
       case DioExceptionType.connectionError:
         return const AppException.network();
       default:

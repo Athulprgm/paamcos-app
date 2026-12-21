@@ -8,6 +8,8 @@ final notificationCategoryFilterProvider =
 
 /// Notifications notifier providing pagination and read-state mutations.
 class NotificationsNotifier extends AsyncNotifier<NotificationPageResult> {
+  bool _isLoadingMore = false;
+
   @override
   Future<NotificationPageResult> build() async {
     final NotificationCategory category =
@@ -28,9 +30,42 @@ class NotificationsNotifier extends AsyncNotifier<NotificationPageResult> {
     });
   }
 
+  Future<void> loadMore() async {
+    final NotificationPageResult? current = state.valueOrNull;
+    if (_isLoadingMore || current == null || !current.meta.hasNextPage) return;
+
+    _isLoadingMore = true;
+    try {
+      final NotificationCategory category =
+          ref.read(notificationCategoryFilterProvider);
+      final NotificationPageResult next = await ref
+          .read(notificationsRepositoryProvider)
+          .fetchNotifications(
+            category: category,
+            page: current.meta.currentPage + 1,
+          );
+      state = AsyncData<NotificationPageResult>(
+        NotificationPageResult(
+          unreadCount: next.unreadCount,
+          notifications: <AgentNotificationModel>[
+            ...current.notifications,
+            ...next.notifications,
+          ],
+          meta: next.meta,
+        ),
+      );
+    } finally {
+      _isLoadingMore = false;
+    }
+  }
+
   Future<void> markAsRead(int id) async {
     final NotificationPageResult? current = state.valueOrNull;
     if (current == null) return;
+
+    final bool wasUnread =
+        current.notifications.any((n) => n.id == id && n.isUnread);
+    if (!wasUnread) return;
 
     final List<AgentNotificationModel> updated = current.notifications
         .map((n) => n.id == id ? n.copyWith(isRead: true) : n)

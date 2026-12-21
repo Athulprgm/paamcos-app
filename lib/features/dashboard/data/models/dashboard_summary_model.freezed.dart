@@ -702,6 +702,254 @@ abstract class _CareerSnapshot implements CareerSnapshot {
       throw _privateConstructorUsedError;
 }
 
+DashboardShareSummary _$DashboardShareSummaryFromJson(
+    Map<String, dynamic> json) {
+  return _DashboardShareSummary.fromJson(json);
+}
+
+/// @nodoc
+mixin _$DashboardShareSummary {
+  String? get shareAccountNumber => throw _privateConstructorUsedError;
+  int get totalShares => throw _privateConstructorUsedError;
+  double get totalShareCapital => throw _privateConstructorUsedError;
+  int get pendingPurchasesCount => throw _privateConstructorUsedError;
+  double get shareValue => throw _privateConstructorUsedError;
+
+  /// Serializes this DashboardShareSummary to a JSON map.
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+
+  /// Create a copy of DashboardShareSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $DashboardShareSummaryCopyWith<DashboardShareSummary> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $DashboardShareSummaryCopyWith<$Res> {
+  factory $DashboardShareSummaryCopyWith(DashboardShareSummary value,
+          $Res Function(DashboardShareSummary) then) =
+      _$DashboardShareSummaryCopyWithImpl<$Res, DashboardShareSummary>;
+  @useResult
+  $Res call(
+      {String? shareAccountNumber,
+      int totalShares,
+      double totalShareCapital,
+      int pendingPurchasesCount,
+      double shareValue});
+}
+
+/// @nodoc
+class _$DashboardShareSummaryCopyWithImpl<$Res,
+        $Val extends DashboardShareSummary>
+    implements $DashboardShareSummaryCopyWith<$Res> {
+  _$DashboardShareSummaryCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of DashboardShareSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? shareAccountNumber = freezed,
+    Object? totalShares = null,
+    Object? totalShareCapital = null,
+    Object? pendingPurchasesCount = null,
+    Object? shareValue = null,
+  }) {
+    return _then(_value.copyWith(
+      shareAccountNumber: freezed == shareAccountNumber
+          ? _value.shareAccountNumber
+          : shareAccountNumber // ignore: cast_nullable_to_non_nullable
+              as String?,
+      totalShares: null == totalShares
+          ? _value.totalShares
+          : totalShares // ignore: cast_nullable_to_non_nullable
+              as int,
+      totalShareCapital: null == totalShareCapital
+          ? _value.totalShareCapital
+          : totalShareCapital // ignore: cast_nullable_to_non_nullable
+              as double,
+      pendingPurchasesCount: null == pendingPurchasesCount
+          ? _value.pendingPurchasesCount
+          : pendingPurchasesCount // ignore: cast_nullable_to_non_nullable
+              as int,
+      shareValue: null == shareValue
+          ? _value.shareValue
+          : shareValue // ignore: cast_nullable_to_non_nullable
+              as double,
+    ) as $Val);
+  }
+}
+
+/// @nodoc
+abstract class _$$DashboardShareSummaryImplCopyWith<$Res>
+    implements $DashboardShareSummaryCopyWith<$Res> {
+  factory _$$DashboardShareSummaryImplCopyWith(
+          _$DashboardShareSummaryImpl value,
+          $Res Function(_$DashboardShareSummaryImpl) then) =
+      __$$DashboardShareSummaryImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call(
+      {String? shareAccountNumber,
+      int totalShares,
+      double totalShareCapital,
+      int pendingPurchasesCount,
+      double shareValue});
+}
+
+/// @nodoc
+class __$$DashboardShareSummaryImplCopyWithImpl<$Res>
+    extends _$DashboardShareSummaryCopyWithImpl<$Res,
+        _$DashboardShareSummaryImpl>
+    implements _$$DashboardShareSummaryImplCopyWith<$Res> {
+  __$$DashboardShareSummaryImplCopyWithImpl(_$DashboardShareSummaryImpl _value,
+      $Res Function(_$DashboardShareSummaryImpl) _then)
+      : super(_value, _then);
+
+  /// Create a copy of DashboardShareSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? shareAccountNumber = freezed,
+    Object? totalShares = null,
+    Object? totalShareCapital = null,
+    Object? pendingPurchasesCount = null,
+    Object? shareValue = null,
+  }) {
+    return _then(_$DashboardShareSummaryImpl(
+      shareAccountNumber: freezed == shareAccountNumber
+          ? _value.shareAccountNumber
+          : shareAccountNumber // ignore: cast_nullable_to_non_nullable
+              as String?,
+      totalShares: null == totalShares
+          ? _value.totalShares
+          : totalShares // ignore: cast_nullable_to_non_nullable
+              as int,
+      totalShareCapital: null == totalShareCapital
+          ? _value.totalShareCapital
+          : totalShareCapital // ignore: cast_nullable_to_non_nullable
+              as double,
+      pendingPurchasesCount: null == pendingPurchasesCount
+          ? _value.pendingPurchasesCount
+          : pendingPurchasesCount // ignore: cast_nullable_to_non_nullable
+              as int,
+      shareValue: null == shareValue
+          ? _value.shareValue
+          : shareValue // ignore: cast_nullable_to_non_nullable
+              as double,
+    ));
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$DashboardShareSummaryImpl implements _DashboardShareSummary {
+  const _$DashboardShareSummaryImpl(
+      {this.shareAccountNumber,
+      this.totalShares = 0,
+      this.totalShareCapital = 0.0,
+      this.pendingPurchasesCount = 0,
+      this.shareValue = 100.0});
+
+  factory _$DashboardShareSummaryImpl.fromJson(Map<String, dynamic> json) =>
+      _$$DashboardShareSummaryImplFromJson(json);
+
+  @override
+  final String? shareAccountNumber;
+  @override
+  @JsonKey()
+  final int totalShares;
+  @override
+  @JsonKey()
+  final double totalShareCapital;
+  @override
+  @JsonKey()
+  final int pendingPurchasesCount;
+  @override
+  @JsonKey()
+  final double shareValue;
+
+  @override
+  String toString() {
+    return 'DashboardShareSummary(shareAccountNumber: $shareAccountNumber, totalShares: $totalShares, totalShareCapital: $totalShareCapital, pendingPurchasesCount: $pendingPurchasesCount, shareValue: $shareValue)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$DashboardShareSummaryImpl &&
+            (identical(other.shareAccountNumber, shareAccountNumber) ||
+                other.shareAccountNumber == shareAccountNumber) &&
+            (identical(other.totalShares, totalShares) ||
+                other.totalShares == totalShares) &&
+            (identical(other.totalShareCapital, totalShareCapital) ||
+                other.totalShareCapital == totalShareCapital) &&
+            (identical(other.pendingPurchasesCount, pendingPurchasesCount) ||
+                other.pendingPurchasesCount == pendingPurchasesCount) &&
+            (identical(other.shareValue, shareValue) ||
+                other.shareValue == shareValue));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode => Object.hash(runtimeType, shareAccountNumber, totalShares,
+      totalShareCapital, pendingPurchasesCount, shareValue);
+
+  /// Create a copy of DashboardShareSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$DashboardShareSummaryImplCopyWith<_$DashboardShareSummaryImpl>
+      get copyWith => __$$DashboardShareSummaryImplCopyWithImpl<
+          _$DashboardShareSummaryImpl>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$DashboardShareSummaryImplToJson(
+      this,
+    );
+  }
+}
+
+abstract class _DashboardShareSummary implements DashboardShareSummary {
+  const factory _DashboardShareSummary(
+      {final String? shareAccountNumber,
+      final int totalShares,
+      final double totalShareCapital,
+      final int pendingPurchasesCount,
+      final double shareValue}) = _$DashboardShareSummaryImpl;
+
+  factory _DashboardShareSummary.fromJson(Map<String, dynamic> json) =
+      _$DashboardShareSummaryImpl.fromJson;
+
+  @override
+  String? get shareAccountNumber;
+  @override
+  int get totalShares;
+  @override
+  double get totalShareCapital;
+  @override
+  int get pendingPurchasesCount;
+  @override
+  double get shareValue;
+
+  /// Create a copy of DashboardShareSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$DashboardShareSummaryImplCopyWith<_$DashboardShareSummaryImpl>
+      get copyWith => throw _privateConstructorUsedError;
+}
+
 DashboardSummary _$DashboardSummaryFromJson(Map<String, dynamic> json) {
   return _DashboardSummary.fromJson(json);
 }
@@ -715,6 +963,7 @@ mixin _$DashboardSummary {
   List<LeadModel> get recentLeads => throw _privateConstructorUsedError;
   List<CommissionModel> get recentCommissions =>
       throw _privateConstructorUsedError;
+  DashboardShareSummary? get shareSummary => throw _privateConstructorUsedError;
 
   /// Serializes this DashboardSummary to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -738,11 +987,13 @@ abstract class $DashboardSummaryCopyWith<$Res> {
       CareerSnapshot careerSnapshot,
       List<LeadModel> pendingFollowUps,
       List<LeadModel> recentLeads,
-      List<CommissionModel> recentCommissions});
+      List<CommissionModel> recentCommissions,
+      DashboardShareSummary? shareSummary});
 
   $AgentUserCopyWith<$Res> get agentCard;
   $DashboardKpisCopyWith<$Res> get kpis;
   $CareerSnapshotCopyWith<$Res> get careerSnapshot;
+  $DashboardShareSummaryCopyWith<$Res>? get shareSummary;
 }
 
 /// @nodoc
@@ -766,6 +1017,7 @@ class _$DashboardSummaryCopyWithImpl<$Res, $Val extends DashboardSummary>
     Object? pendingFollowUps = null,
     Object? recentLeads = null,
     Object? recentCommissions = null,
+    Object? shareSummary = freezed,
   }) {
     return _then(_value.copyWith(
       agentCard: null == agentCard
@@ -792,6 +1044,10 @@ class _$DashboardSummaryCopyWithImpl<$Res, $Val extends DashboardSummary>
           ? _value.recentCommissions
           : recentCommissions // ignore: cast_nullable_to_non_nullable
               as List<CommissionModel>,
+      shareSummary: freezed == shareSummary
+          ? _value.shareSummary
+          : shareSummary // ignore: cast_nullable_to_non_nullable
+              as DashboardShareSummary?,
     ) as $Val);
   }
 
@@ -824,6 +1080,20 @@ class _$DashboardSummaryCopyWithImpl<$Res, $Val extends DashboardSummary>
       return _then(_value.copyWith(careerSnapshot: value) as $Val);
     });
   }
+
+  /// Create a copy of DashboardSummary
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $DashboardShareSummaryCopyWith<$Res>? get shareSummary {
+    if (_value.shareSummary == null) {
+      return null;
+    }
+
+    return $DashboardShareSummaryCopyWith<$Res>(_value.shareSummary!, (value) {
+      return _then(_value.copyWith(shareSummary: value) as $Val);
+    });
+  }
 }
 
 /// @nodoc
@@ -840,7 +1110,8 @@ abstract class _$$DashboardSummaryImplCopyWith<$Res>
       CareerSnapshot careerSnapshot,
       List<LeadModel> pendingFollowUps,
       List<LeadModel> recentLeads,
-      List<CommissionModel> recentCommissions});
+      List<CommissionModel> recentCommissions,
+      DashboardShareSummary? shareSummary});
 
   @override
   $AgentUserCopyWith<$Res> get agentCard;
@@ -848,6 +1119,8 @@ abstract class _$$DashboardSummaryImplCopyWith<$Res>
   $DashboardKpisCopyWith<$Res> get kpis;
   @override
   $CareerSnapshotCopyWith<$Res> get careerSnapshot;
+  @override
+  $DashboardShareSummaryCopyWith<$Res>? get shareSummary;
 }
 
 /// @nodoc
@@ -869,6 +1142,7 @@ class __$$DashboardSummaryImplCopyWithImpl<$Res>
     Object? pendingFollowUps = null,
     Object? recentLeads = null,
     Object? recentCommissions = null,
+    Object? shareSummary = freezed,
   }) {
     return _then(_$DashboardSummaryImpl(
       agentCard: null == agentCard
@@ -895,6 +1169,10 @@ class __$$DashboardSummaryImplCopyWithImpl<$Res>
           ? _value._recentCommissions
           : recentCommissions // ignore: cast_nullable_to_non_nullable
               as List<CommissionModel>,
+      shareSummary: freezed == shareSummary
+          ? _value.shareSummary
+          : shareSummary // ignore: cast_nullable_to_non_nullable
+              as DashboardShareSummary?,
     ));
   }
 }
@@ -908,8 +1186,8 @@ class _$DashboardSummaryImpl implements _DashboardSummary {
       required this.careerSnapshot,
       final List<LeadModel> pendingFollowUps = const <LeadModel>[],
       final List<LeadModel> recentLeads = const <LeadModel>[],
-      final List<CommissionModel> recentCommissions =
-          const <CommissionModel>[]})
+      final List<CommissionModel> recentCommissions = const <CommissionModel>[],
+      this.shareSummary})
       : _pendingFollowUps = pendingFollowUps,
         _recentLeads = recentLeads,
         _recentCommissions = recentCommissions;
@@ -953,8 +1231,11 @@ class _$DashboardSummaryImpl implements _DashboardSummary {
   }
 
   @override
+  final DashboardShareSummary? shareSummary;
+
+  @override
   String toString() {
-    return 'DashboardSummary(agentCard: $agentCard, kpis: $kpis, careerSnapshot: $careerSnapshot, pendingFollowUps: $pendingFollowUps, recentLeads: $recentLeads, recentCommissions: $recentCommissions)';
+    return 'DashboardSummary(agentCard: $agentCard, kpis: $kpis, careerSnapshot: $careerSnapshot, pendingFollowUps: $pendingFollowUps, recentLeads: $recentLeads, recentCommissions: $recentCommissions, shareSummary: $shareSummary)';
   }
 
   @override
@@ -972,7 +1253,9 @@ class _$DashboardSummaryImpl implements _DashboardSummary {
             const DeepCollectionEquality()
                 .equals(other._recentLeads, _recentLeads) &&
             const DeepCollectionEquality()
-                .equals(other._recentCommissions, _recentCommissions));
+                .equals(other._recentCommissions, _recentCommissions) &&
+            (identical(other.shareSummary, shareSummary) ||
+                other.shareSummary == shareSummary));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -984,7 +1267,8 @@ class _$DashboardSummaryImpl implements _DashboardSummary {
       careerSnapshot,
       const DeepCollectionEquality().hash(_pendingFollowUps),
       const DeepCollectionEquality().hash(_recentLeads),
-      const DeepCollectionEquality().hash(_recentCommissions));
+      const DeepCollectionEquality().hash(_recentCommissions),
+      shareSummary);
 
   /// Create a copy of DashboardSummary
   /// with the given fields replaced by the non-null parameter values.
@@ -1010,7 +1294,8 @@ abstract class _DashboardSummary implements DashboardSummary {
       required final CareerSnapshot careerSnapshot,
       final List<LeadModel> pendingFollowUps,
       final List<LeadModel> recentLeads,
-      final List<CommissionModel> recentCommissions}) = _$DashboardSummaryImpl;
+      final List<CommissionModel> recentCommissions,
+      final DashboardShareSummary? shareSummary}) = _$DashboardSummaryImpl;
 
   factory _DashboardSummary.fromJson(Map<String, dynamic> json) =
       _$DashboardSummaryImpl.fromJson;
@@ -1027,6 +1312,8 @@ abstract class _DashboardSummary implements DashboardSummary {
   List<LeadModel> get recentLeads;
   @override
   List<CommissionModel> get recentCommissions;
+  @override
+  DashboardShareSummary? get shareSummary;
 
   /// Create a copy of DashboardSummary
   /// with the given fields replaced by the non-null parameter values.

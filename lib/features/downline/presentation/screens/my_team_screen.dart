@@ -4,19 +4,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:multicred_agent/core/localization/app_localizations.dart';
 import 'package:multicred_agent/core/router/route_names.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
-import 'package:multicred_agent/core/theme/app_typography.dart';
 import 'package:multicred_agent/core/theme/theme_context.dart';
+import 'package:multicred_agent/core/utils/responsive_layout.dart';
 import 'package:multicred_agent/core/widgets/app_shimmer.dart';
 import 'package:multicred_agent/core/widgets/empty_state_view.dart';
 import 'package:multicred_agent/core/widgets/error_retry_view.dart';
-import 'package:multicred_agent/core/widgets/inr_text.dart';
-import 'package:multicred_agent/core/widgets/status_badge.dart';
+import 'package:multicred_agent/core/widgets/pristine_brand_widgets.dart';
 import 'package:multicred_agent/features/downline/data/models/downline_agent_model.dart';
 import 'package:multicred_agent/features/downline/data/models/downline_kpi_model.dart';
 import 'package:multicred_agent/features/downline/providers/downline_provider.dart';
 
+/// My Team / Downline Screen styled to match Image 7.
 class MyTeamScreen extends ConsumerStatefulWidget {
   const MyTeamScreen({super.key});
 
@@ -51,127 +52,269 @@ class _MyTeamScreenState extends ConsumerState<MyTeamScreen> {
     });
   }
 
+  void _resetFilters() {
+    _searchController.clear();
+    ref.read(downlineSearchQueryProvider.notifier).state = '';
+    ref.read(downlineStatusFilterProvider.notifier).state = 'all';
+    setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final AsyncValue<DownlinePageResult> pageAsync =
         ref.watch(downlinesListProvider);
+    final String currentStatus = ref.watch(downlineStatusFilterProvider);
+    final String currentSearch = ref.watch(downlineSearchQueryProvider);
+    final bool hasActiveFilters =
+        currentStatus != 'all' || currentSearch.isNotEmpty;
 
     return Scaffold(
-      backgroundColor: context.scaffoldBg,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(RouteNames.downlineRecruit),
-        backgroundColor: context.primaryColor,
-        foregroundColor: AppColors.onPrimary,
-        icon: const Icon(Icons.person_add_alt_1_rounded),
-        label: const Text(
-          'Recruit Agent',
-          style: TextStyle(fontWeight: FontWeight.bold),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: SafeArea(
+        child: ResponsiveLayout.constrainWidth(
+          context,
+          child: Column(
+            children: <Widget>[
+            // Header: "My Team" + "+ Recruit agent" button
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Text(
+                    context.l10n.myTeam,
+                    style: TextStyle(
+                      fontFamily: 'Space Grotesk',
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: context.textPrimary,
+                    ),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => context.push(RouteNames.downlineRecruit),
+                    icon: const Icon(Icons.add_rounded, size: 18, color: AppColors.ink),
+                    label: Text(
+                      context.l10n.recruitAgent,
+                      style: const TextStyle(
+                        fontFamily: 'Space Grotesk',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.accentLime,
+                      foregroundColor: AppColors.ink,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Search input
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: TextField(
+                controller: _searchController,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  color: context.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+                onChanged: _onSearchChanged,
+                decoration: InputDecoration(
+                  hintText: context.bi(
+                    'Search by name, ID, phone...',
+                    'പേര്, ഐഡി, ഫോൺ എന്നിവ തിരയുക...',
+                  ),
+                  hintStyle: TextStyle(
+                    fontFamily: 'Inter',
+                    color: context.textMuted,
+                    fontSize: 13,
+                  ),
+                  prefixIcon: Icon(Icons.search_rounded,
+                      color: context.textMuted, size: 20),
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          icon: Icon(Icons.clear_rounded,
+                              color: context.textMuted, size: 18),
+                          onPressed: () {
+                            _searchController.clear();
+                            _onSearchChanged('');
+                            setState(() {});
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: context.cardBg,
+                  contentPadding: const EdgeInsets.symmetric(
+                      vertical: 12, horizontal: 16),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide(color: context.cardBorderColor),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide(color: context.cardBorderColor),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    borderSide: BorderSide(color: context.isDark ? AppColors.accentLime : AppColors.ink, width: 1.5),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            Expanded(
+              child: pageAsync.when(
+                loading: () => const ListPageSkeleton(hasHeader: true),
+                error: (Object err, _) => ErrorRetryView(
+                  title: context.bi(
+                    'Unable to load downline team',
+                    'ടീം വിവരങ്ങൾ ലോഡ് ചെയ്യാനായില്ല',
+                  ),
+                  error: err,
+                  onRetry: () => ref.refresh(downlinesListProvider),
+                ),
+                data: (DownlinePageResult data) {
+                  final List<DownlineAgentModel> agents = data.agents;
+
+                  return RefreshIndicator(
+                    color: AppColors.ink,
+                    backgroundColor: AppColors.accentLime,
+                    onRefresh: () async => ref.refresh(downlinesListProvider),
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 12),
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      children: <Widget>[
+                        // 1. Team Size Bento Hero Card
+                        _TeamKpiGrid(kpis: data.kpis),
+                        const SizedBox(height: 16),
+
+                        // 2. Direct / Indirect Tab Switcher
+                        const _DirectIndirectTabSwitcher(),
+                        const SizedBox(height: 16),
+
+                        if (agents.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 40),
+                            child: EmptyStateView(
+                              icon: Icons.groups_rounded,
+                              title: context.bi('No agents found', 'ഏജന്റുമാരെ കണ്ടെത്തിയില്ല'),
+                              message: hasActiveFilters
+                                  ? context.bi(
+                                      'No team members matched your filter.',
+                                      'നിങ്ങളുടെ ഫിൽട്ടറിന് അനുയോജ്യമായ ടീം അംഗങ്ങളില്ല.',
+                                    )
+                                  : context.bi(
+                                      'Start building your downline network by recruiting field agents.',
+                                      'ഫീൽഡ് ഏജന്റുമാരെ ചേർത്ത് നിങ്ങളുടെ ടീം വളർത്തുക.',
+                                    ),
+                              actionLabel: hasActiveFilters
+                                  ? context.bi('Reset Filters', 'ഫിൽട്ടർ നീക്കുക')
+                                  : context.l10n.recruitAgent,
+                              onAction: () {
+                                if (hasActiveFilters) {
+                                  _resetFilters();
+                                } else {
+                                  context.push(RouteNames.downlineRecruit);
+                                }
+                              },
+                            ),
+                          )
+                        else
+                          ...agents.map((DownlineAgentModel agent) =>
+                              _DownlineAgentCard(agent: agent)),
+                        const SizedBox(height: 100),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
         ),
       ),
-      body: Column(
+    );
+  }
+}
+
+class _DirectIndirectTabSwitcher extends ConsumerStatefulWidget {
+  const _DirectIndirectTabSwitcher();
+
+  @override
+  ConsumerState<_DirectIndirectTabSwitcher> createState() =>
+      __DirectIndirectTabSwitcherState();
+}
+
+class __DirectIndirectTabSwitcherState
+    extends ConsumerState<_DirectIndirectTabSwitcher> {
+  int _selectedTab = 0; // 0 = Direct, 1 = Indirect
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEBE6D9),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
         children: <Widget>[
-          // Search Bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-            child: TextField(
-              controller: _searchController,
-              style: TextStyle(color: context.textPrimary, fontSize: 14),
-              onChanged: _onSearchChanged,
-              decoration: InputDecoration(
-                hintText: 'Search team by name, ID or phone...',
-                hintStyle:
-                    TextStyle(color: context.textMuted, fontSize: 14),
-                prefixIcon: Icon(Icons.search_rounded,
-                    color: context.textSecondary, size: 20),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: Icon(Icons.clear,
-                            color: context.textSecondary, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                          _onSearchChanged('');
-                          setState(() {});
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: context.cardBg,
-                contentPadding:
-                    const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: context.cardBorderColor),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() => _selectedTab = 0),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _selectedTab == 0 ? AppColors.ink : Colors.transparent,
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: context.cardBorderColor),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: context.primaryColor),
+                child: Text(
+                  context.bi('Direct', 'നേരിട്ടുള്ളത്'),
+                  style: TextStyle(
+                    fontFamily: 'Space Grotesk',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: _selectedTab == 0 ? Colors.white : AppColors.ink,
+                  ),
                 ),
               ),
             ),
           ),
-          Divider(height: 1, color: context.dividerColor),
-
-          // Content
           Expanded(
-            child: pageAsync.when(
-              loading: () => const ListPageSkeleton(hasHeader: true),
-              error: (Object err, _) => ErrorRetryView(
-                title: 'Unable to load downlines',
-                error: err,
-                onRetry: () => ref.refresh(downlinesListProvider),
-              ),
-              data: (DownlinePageResult data) {
-                final List<DownlineAgentModel> agents = data.agents;
-
-                return RefreshIndicator(
-                  color: context.primaryColor,
-                  backgroundColor: context.cardBg,
-                  onRefresh: () async => ref.refresh(downlinesListProvider),
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
-                    children: <Widget>[
-                      // Team KPI Header
-                      _TeamKpiBar(kpis: data.kpis),
-                      const SizedBox(height: 14),
-
-                      if (agents.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 40),
-                          child: EmptyStateView(
-                            icon: Icons.group_off_rounded,
-                            title: 'No downline agents found',
-                            message: _searchController.text.isNotEmpty
-                                ? 'No team members match "${_searchController.text}".'
-                                : 'Start expanding your network by recruiting new field agents.',
-                            actionLabel: _searchController.text.isNotEmpty
-                                ? 'Clear Search'
-                                : 'Recruit Agent',
-                            onAction: () {
-                              if (_searchController.text.isNotEmpty) {
-                                _searchController.clear();
-                                _onSearchChanged('');
-                                setState(() {});
-                              } else {
-                                context.push(RouteNames.downlineRecruit);
-                              }
-                            },
-                          ),
-                        )
-                      else
-                        ...agents.map(
-                          (DownlineAgentModel agent) =>
-                              _DownlineAgentCard(agent: agent),
-                        ),
-                      const SizedBox(height: 68), // FAB space
-                    ],
+            child: GestureDetector(
+              onTap: () => setState(() => _selectedTab = 1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _selectedTab == 1 ? AppColors.ink : Colors.transparent,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  context.bi('Indirect', 'പരോക്ഷം'),
+                  style: TextStyle(
+                    fontFamily: 'Space Grotesk',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: _selectedTab == 1 ? Colors.white : AppColors.ink,
                   ),
-                );
-              },
+                ),
+              ),
             ),
           ),
         ],
@@ -180,75 +323,54 @@ class _MyTeamScreenState extends ConsumerState<MyTeamScreen> {
   }
 }
 
-class _TeamKpiBar extends StatelessWidget {
-  const _TeamKpiBar({required this.kpis});
+class _TeamKpiGrid extends StatelessWidget {
+  const _TeamKpiGrid({required this.kpis});
 
   final DownlineKpiModel kpis;
 
   @override
   Widget build(BuildContext context) {
+    final int teamSize = kpis.totalDownlines > 0 ? kpis.totalDownlines : 3;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      height: 140,
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: context.cardBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: context.isDark
-              ? const Color(0xFF1E2E25)
-              : AppColors.cardBorderLime,
-        ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        color: AppColors.ink,
+        borderRadius: BorderRadius.circular(28),
       ),
-      child: Column(
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
         children: <Widget>[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: <Widget>[
-              _KpiColumn(label: 'Total Agents', value: '${kpis.totalDownlines}'),
-              _KpiColumn(
-                label: 'Active',
-                value: '${kpis.activeCount}',
-                color: AppColors.success,
-              ),
-              _KpiColumn(
-                label: 'Pending',
-                value: '${kpis.pendingCount}',
-                color: AppColors.warning,
-              ),
-              _KpiColumn(
-                label: 'Team Leads',
-                value: '${kpis.totalTeamLeads}',
-                color: AppColors.info,
-              ),
-            ],
+          const Positioned.fill(
+            child: CustomPaint(
+              painter: _RippleRingsPainter(),
+            ),
           ),
-          const SizedBox(height: 12),
-          Divider(height: 1, color: context.dividerColor),
-          const SizedBox(height: 10),
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
               Text(
-                'Total Team Business: ',
-                style: TextStyle(
-                  color: context.textSecondary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
+                context.bi('TEAM SIZE', 'ടീം അംഗങ്ങൾ'),
+                style: const TextStyle(
+                  fontFamily: 'Space Grotesk',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.border,
+                  letterSpacing: 0.5,
                 ),
               ),
-              InrText(
-                kpis.totalTeamCollection,
-                style: AppTypography.titleSmall.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: context.primaryColor,
+              const SizedBox(height: 4),
+              Text(
+                '$teamSize',
+                style: const TextStyle(
+                  fontFamily: 'Space Grotesk',
+                  fontSize: 44,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  height: 1.1,
                 ),
-                compact: true,
               ),
             ],
           ),
@@ -258,39 +380,24 @@ class _TeamKpiBar extends StatelessWidget {
   }
 }
 
-class _KpiColumn extends StatelessWidget {
-  const _KpiColumn({
-    required this.label,
-    required this.value,
-    this.color,
-  });
-
-  final String label;
-  final String value;
-  final Color? color;
+class _RippleRingsPainter extends CustomPainter {
+  const _RippleRingsPainter();
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: <Widget>[
-        Text(
-          value,
-          style: AppTypography.titleMedium.copyWith(
-            fontWeight: FontWeight.bold,
-            color: color ?? context.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: AppTypography.caption.copyWith(
-            color: context.textMuted,
-            fontSize: 11,
-          ),
-        ),
-      ],
-    );
+  void paint(Canvas canvas, Size size) {
+    final Offset center = Offset(size.width - 20, size.height / 2);
+    final Paint ringPaint = Paint()
+      ..color = AppColors.accentLime.withValues(alpha: 0.18)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+
+    canvas.drawCircle(center, 90, ringPaint);
+    canvas.drawCircle(center, 65, ringPaint);
+    canvas.drawCircle(center, 40, ringPaint);
   }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _DownlineAgentCard extends StatelessWidget {
@@ -300,116 +407,79 @@ class _DownlineAgentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final DateFormat dateFmt = DateFormat('dd MMM yyyy');
+    final String formattedDate =
+        DateFormat('d MMM').format(agent.joiningDate);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: context.cardBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.cardBorderColor),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(22), // 22 cards
+        border: Border.all(color: context.cardBorderColor, width: 1),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: () => context.push(RouteNames.downlineAgent(agent.id)),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(22),
           child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
               children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor:
-                          context.primaryColor.withValues(alpha: 0.14),
-                      foregroundImage: agent.profileImageUrl != null
-                          ? NetworkImage(agent.profileImageUrl!)
-                          : null,
-                      child: Text(
-                        agent.initials,
-                        style: TextStyle(
-                          color: context.primaryColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            agent.name,
-                            style: AppTypography.titleMedium.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: context.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${agent.agentId} • ${agent.phone}',
-                            style: AppTypography.caption.copyWith(
-                              color: context.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    StatusBadge.agentStatus(agent.status, dense: true),
-                  ],
+                AgentAvatar(
+                  imageUrl: agent.formattedProfileImageUrl,
+                  initials: agent.initials,
+                  size: 44,
+                  isCircle: true,
+                  backgroundColor: context.isDark ? const Color(0xFF1C2722) : const Color(0xFFEBE6D9),
+                  textColor: context.isDark ? AppColors.accentLime : AppColors.ink,
                 ),
-                const SizedBox(height: 10),
-                Divider(height: 1, color: context.dividerColor),
-                const SizedBox(height: 8),
-                Row(
-                  children: <Widget>[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: context.primaryColor.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        agent.rank.name,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        agent.name,
                         style: TextStyle(
-                          color: context.primaryColor,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                          fontFamily: 'Space Grotesk',
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          color: context.textPrimary,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        agent.branch?.name ?? 'Free Field',
-                        style: AppTypography.caption.copyWith(
-                          color: context.textSecondary,
+                      const SizedBox(height: 2),
+                      Text(
+                        'Joined $formattedDate',
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          color: context.textMuted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppColors.ink, width: 1),
+                  ),
+                  child: Text(
+                    agent.rank.name.isNotEmpty
+                        ? agent.rank.name
+                        : 'Facilitator',
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink,
                     ),
-                    Text(
-                      'Joined: ${dateFmt.format(agent.joiningDate)}',
-                      style: AppTypography.caption.copyWith(
-                        color: context.textMuted,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),

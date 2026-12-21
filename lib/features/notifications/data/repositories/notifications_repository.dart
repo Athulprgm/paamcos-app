@@ -19,8 +19,7 @@ class NotificationsRepository {
     int page = 1,
     int perPage = 20,
   }) async {
-    if (kUseMockApi) {
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (AppEnv.isMockMode(ref)) {
       return MockAgentDatabase.instance.notificationsPage(
         category: category,
         page: page,
@@ -34,38 +33,60 @@ class NotificationsRepository {
         queryParameters: <String, dynamic>{
           'page': page,
           'per_page': perPage,
-          if (category != NotificationCategory.all) 'type': category.apiValue,
+          if (category != NotificationCategory.all) ...<String, dynamic>{
+            'category': category.apiValue,
+            'type': category.apiValue,
+          },
         },
       );
       final dynamic data = response.data;
-      final dynamic payload = data is Map ? (data['data'] ?? data) : data;
-      return NotificationPageResult.fromJson(
-        Map<String, dynamic>.from(payload as Map),
-      );
+      final Map<String, dynamic> map = data is Map<String, dynamic>
+          ? data
+          : Map<String, dynamic>.from(data as Map);
+      return NotificationPageResult.fromJson(map);
     } catch (e) {
       throw ApiErrorMapper.fromObject(e);
     }
   }
 
   Future<void> markAsRead(int id) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       MockAgentDatabase.instance.markNotificationRead(id);
       return;
     }
     try {
-      await dio.put<dynamic>(ApiEndpoints.notificationRead(id));
+      await dio.patch<dynamic>(ApiEndpoints.notificationRead(id));
     } catch (e) {
       throw ApiErrorMapper.fromObject(e);
     }
   }
 
   Future<void> markAllAsRead() async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       MockAgentDatabase.instance.markAllNotificationsRead();
       return;
     }
     try {
-      await dio.put<dynamic>('${ApiEndpoints.notifications}/mark-all-read');
+      await dio.patch<dynamic>(ApiEndpoints.notificationsMarkAllRead);
+    } catch (e) {
+      throw ApiErrorMapper.fromObject(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> sendTestPush() async {
+    if (AppEnv.isMockMode(ref)) {
+      return <String, dynamic>{
+        'success': true,
+        'message': 'Mock test push triggered.',
+      };
+    }
+    try {
+      final Response<dynamic> response =
+          await dio.post<dynamic>(ApiEndpoints.notificationsTestPush);
+      final dynamic data = response.data;
+      return data is Map<String, dynamic>
+          ? data
+          : Map<String, dynamic>.from(data as Map);
     } catch (e) {
       throw ApiErrorMapper.fromObject(e);
     }

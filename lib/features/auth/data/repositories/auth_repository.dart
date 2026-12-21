@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:multicred_agent/core/config/app_env.dart';
+import 'package:multicred_agent/core/errors/api_error_mapper.dart';
 import 'package:multicred_agent/core/network/dio_provider.dart';
 import 'package:multicred_agent/core/storage/secure_storage_service.dart';
 import 'package:multicred_agent/features/auth/data/datasources/auth_mock_datasource.dart';
@@ -26,34 +27,57 @@ class AuthRepository {
   final AuthTokenStore tokenStore;
   final SecureStorageService storage;
 
-  AuthRemoteDataSource get _source => kUseMockApi ? mock : remote;
+  bool get isMock => kUseMockApi || tokenStore.isMockToken;
+  AuthRemoteDataSource get _source => isMock ? mock : remote;
 
   /// `POST /auth/login` - persists the bearer token and caches the agent.
   Future<LoginResult> login(LoginRequest request) async {
-    final LoginResult result = await _source.login(request);
-    await tokenStore.setToken(result.token);
-    await cacheUser(result.agent);
-    return result;
+    try {
+      final LoginResult result = kUseMockApi
+          ? await mock.login(request)
+          : await remote.login(request);
+      await tokenStore.setToken(result.token);
+      await cacheUser(result.agent);
+      return result;
+    } catch (e) {
+      throw ApiErrorMapper.fromObject(e);
+    }
   }
 
   /// `GET /auth/me` - resolves the agent behind the current token.
   Future<AgentUser> fetchMe() async {
-    if (kUseMockApi) {
+    if (isMock) {
       final AgentUser? session = MockAgentDatabase.instance.sessionAgent;
       if (session != null) return session;
     }
-    return _source.fetchMe();
+    try {
+      return await _source.fetchMe();
+    } catch (e) {
+      throw ApiErrorMapper.fromObject(e);
+    }
   }
 
   /// `POST /auth/logout` - clears the token and the cached agent.
   Future<void> logout() async {
     try {
-      if (!kUseMockApi) await remote.logout();
+      if (!isMock) await remote.logout();
     } catch (_) {
       // Best effort - local state is cleared regardless.
     }
     await tokenStore.setToken(null);
     await clearCachedUser();
+  }
+
+  /// `POST /auth/forgot-password` - sends a password reset link to user's email.
+  Future<String> sendForgotPasswordEmail(String email) async {
+    try {
+      if (isMock) {
+        return await mock.sendForgotPasswordEmail(email);
+      }
+      return await remote.sendForgotPasswordEmail(email);
+    } catch (e) {
+      throw ApiErrorMapper.fromObject(e);
+    }
   }
 
   // ── Cached agent (instant cold start) ───────────────────────────────────

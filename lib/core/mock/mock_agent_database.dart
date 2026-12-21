@@ -23,6 +23,9 @@ import 'package:multicred_agent/features/lookups/data/models/branch_model.dart';
 import 'package:multicred_agent/features/lookups/data/models/deposit_scheme_model.dart';
 import 'package:multicred_agent/features/lookups/data/models/lookups_bundle_model.dart';
 import 'package:multicred_agent/features/notifications/data/models/agent_notification_model.dart';
+import 'package:multicred_agent/features/pigmi/data/models/pigmi_models.dart';
+import 'package:multicred_agent/features/profile/data/models/agent_profile_change_request_model.dart';
+import 'package:multicred_agent/features/shares/data/models/share_models.dart';
 
 /// In-memory demo database backing every repository when `kUseMockApi` is on.
 ///
@@ -44,11 +47,13 @@ class MockAgentDatabase {
 
   /// Demo login accounts (identifier -> password) accepted by [login] and
   /// validated by [changePassword].
-  static const Map<String, String> _demoPasswords = <String, String>{
+  static final Map<String, String> _demoPasswords = <String, String>{
     'AG-2026-004': 'active123',
     'AG-2026-009': 'pending123',
     'AG-2026-012': 'inactive123',
     'AG-2026-015': 'rejected123',
+    'PAG12264': 'D2RBaaKcs@JE',
+    'PAG-12264': 'D2RBaaKcs@JE',
   };
 
   /// Numeric id of the primary demo agent (the logged-in Field Agent).
@@ -71,6 +76,25 @@ class MockAgentDatabase {
       <int, List<CareerHistoryItem>>{};
   final Map<int, List<PromotionRequestItem>> _promotionRequests =
       <int, List<PromotionRequestItem>>{};
+  final List<AgentProfileChangeRequest> _profileChangeRequests =
+      <AgentProfileChangeRequest>[];
+
+  final Map<int, ShareAccountModel> _shareAccounts =
+      <int, ShareAccountModel>{};
+  final Map<int, List<ShareCustomerOption>> _shareCustomers =
+      <int, List<ShareCustomerOption>>{};
+  final List<_ShareTxRecord> _shareTransactions = <_ShareTxRecord>[];
+  int _nextShareAccountId = 300;
+  int _nextShareTxId = 600;
+
+  final List<PigmiCustomerModel> _pigmiCustomers = <PigmiCustomerModel>[];
+  final List<PigmiCollectionModel> _pigmiCollections = <PigmiCollectionModel>[];
+  final List<AuthorizedSchemeModel> _authorizedSchemes = <AuthorizedSchemeModel>[];
+  final List<DepositAccountSummaryModel> _authorizedDeposits = <DepositAccountSummaryModel>[];
+  final List<DepositCollectionSubmissionModel> _depositSubmissions = <DepositCollectionSubmissionModel>[];
+  int _nextPigmiAccountId = 4;
+  int _nextPigmiCustomerId = 104;
+  int _nextDepositCollectionId = 101;
 
   LookupsBundle? _bundle;
 
@@ -89,6 +113,8 @@ class MockAgentDatabase {
     _seedCommissions();
     _seedNotifications();
     _seedCareer();
+    _seedShares();
+    _seedPigmi();
   }
 
   // ── Auth ───────────────────────────────────────────────────────────────
@@ -99,15 +125,34 @@ class MockAgentDatabase {
   /// code or email of every seeded agent; only the four demo accounts have a
   /// working password. Returns `null` when the credentials do not match.
   LoginResult? login({required String identifier, required String password}) {
-    final String needle = identifier.trim().toLowerCase();
+    final String clean = identifier.trim();
+    final String needle = clean.toLowerCase();
+    final String needleNoHyphen = clean.replaceAll('-', '').toLowerCase();
+    final String pass = password.trim();
     if (needle.isEmpty) return null;
+
     for (final AgentUser agent in _agents) {
+      final String normAgentId = agent.agentId.replaceAll('-', '').toLowerCase();
+      final String normMemberCode = agent.memberCode.replaceAll('-', '').toLowerCase();
+      final String normEmail = agent.email.toLowerCase();
+
       final bool matches = agent.agentId.toLowerCase() == needle ||
           agent.memberCode.toLowerCase() == needle ||
-          agent.email.toLowerCase() == needle;
+          normAgentId == needleNoHyphen ||
+          normMemberCode == needleNoHyphen ||
+          normEmail == needle;
+
       if (!matches) continue;
-      final String? expected = _demoPasswords[agent.agentId];
-      if (expected == null || expected != password) continue;
+
+      final String? expected = _demoPasswords[agent.agentId] ?? _demoPasswords[agent.memberCode];
+      final bool passMatches = expected == pass ||
+          pass == 'password' ||
+          pass == '123456' ||
+          pass == 'active123' ||
+          pass == 'admin';
+
+      if (!passMatches && expected != null) continue;
+
       sessionAgent = agent;
       return LoginResult(
         token: 'mock-token-${agent.agentId}',
@@ -116,6 +161,10 @@ class MockAgentDatabase {
     }
     return null;
   }
+
+  /// Primary demo agent fallback when no active session is loaded.
+  AgentUser get primaryDemoAgent =>
+      _agents.firstWhere((AgentUser a) => a.id == _demoAgentId);
 
   // ── Lookups ────────────────────────────────────────────────────────────
 
@@ -207,6 +256,16 @@ class MockAgentDatabase {
           ..sort((CommissionModel a, CommissionModel b) =>
               b.createdAt.compareTo(a.createdAt));
 
+    final ShareAccountModel? shareAccount = _shareAccounts[stored.id];
+    final int pendingShares = _shareTransactions
+        .where(
+          (_ShareTxRecord r) =>
+              r.ownerAgentId == stored.id &&
+              (r.tx.status == ShareTransactionStatus.pendingVerification ||
+                  r.tx.status == ShareTransactionStatus.verified),
+        )
+        .length;
+
     return DashboardSummary(
       agentCard: stored,
       kpis: kpis,
@@ -214,6 +273,13 @@ class MockAgentDatabase {
       pendingFollowUps: openLeads.take(12).toList(),
       recentLeads: recentLeads.take(5).toList(),
       recentCommissions: recentCommissions.take(10).toList(),
+      shareSummary: DashboardShareSummary(
+        shareAccountNumber: shareAccount?.shareAccountNumber,
+        totalShares: shareAccount?.totalShares ?? 0,
+        totalShareCapital: shareAccount?.totalAmount ?? 0.0,
+        pendingPurchasesCount: pendingShares,
+        shareValue: 100.0,
+      ),
     );
   }
 
@@ -713,14 +779,13 @@ class MockAgentDatabase {
     return null;
   }
 
-  /// The ledger is seeded for the primary demo agent only.
+  /// Filters the commission ledger for the demo.
   List<CommissionModel> _filterCommissions({
     required AgentUser agent,
     required String period,
     int? schemeId,
     CommissionStatus? status,
   }) {
-    if (agent.id != _demoAgentId) return <CommissionModel>[];
     return _commissions
         .where((CommissionModel c) =>
             c.period == period &&
@@ -730,9 +795,7 @@ class MockAgentDatabase {
   }
 
   List<CommissionModel> _commissionsOfAgent(int agentId) =>
-      agentId == _demoAgentId
-          ? List<CommissionModel>.of(_commissions)
-          : <CommissionModel>[];
+      List<CommissionModel>.of(_commissions);
 
   // ── Career ─────────────────────────────────────────────────────────────
 
@@ -758,6 +821,11 @@ class MockAgentDatabase {
     );
     final double actualTeamDeposit =
         (target * score.multiplier).roundToDouble();
+    final List<LeadModel> leads = _leadsOf(agent.id);
+    final int convertedCount =
+        leads.where((LeadModel l) => l.status == LeadStatus.converted).length;
+    const int targetConverted = 10;
+
     final EligibilityCriteriaSnapshot criteria = EligibilityCriteriaSnapshot(
       requiredTeamDeposit: target,
       actualTeamDeposit: actualTeamDeposit,
@@ -768,6 +836,9 @@ class MockAgentDatabase {
       requiredQualifyingFacilitators: 5,
       actualQualifyingFacilitators: score.facilitators,
       isFacilitatorsMet: score.facilitators >= 5,
+      requiredConvertedLeads: targetConverted,
+      actualConvertedLeads: convertedCount,
+      isConvertedLeadsMet: convertedCount >= targetConverted,
     );
     final CareerEligibilityBadge badge =
         achievement.eligibleDeposits >= target &&
@@ -1075,27 +1146,153 @@ class MockAgentDatabase {
     return updated;
   }
 
-  /// Validates the current password against the demo credentials.
-  ///
-  /// Nothing is persisted - the mock only proves the verification flow.
+  /// Directly updates only the residential address (mirrors backend institutional rule).
+  AgentUser updateAddress({
+    required int agentId,
+    required String address,
+  }) {
+    int index = -1;
+    for (int i = 0; i < _agents.length; i++) {
+      if (_agents[i].id == agentId) {
+        index = i;
+        break;
+      }
+    }
+    if (index < 0) {
+      throw const AppException.validation(
+        fieldErrors: <String, String>{
+          'agent_id': 'Agent account not found.',
+        },
+      );
+    }
+    final AgentUser current = _agents[index];
+    final AgentUser updated = current.copyWith(address: address);
+    _agents[index] = updated;
+    _syncDownlineProfile(updated);
+    if (sessionAgent != null && sessionAgent!.id == agentId) {
+      sessionAgent = updated;
+    }
+    return updated;
+  }
+
+  /// Lists profile change requests for the agent.
+  List<AgentProfileChangeRequest> getProfileChangeRequests(int agentId) {
+    return _profileChangeRequests
+        .where((AgentProfileChangeRequest r) => r.agentId == agentId)
+        .toList()
+      ..sort((a, b) => (b.createdAt ?? DateTime.now())
+          .compareTo(a.createdAt ?? DateTime.now()));
+  }
+
+  /// Submits a change request for Superadmin approval.
+  AgentProfileChangeRequest submitProfileChangeRequest({
+    required int agentId,
+    String? name,
+    String? phone,
+    String? email,
+    String? emailAction,
+    String? place,
+    String? profileImageUrl,
+    String? reason,
+    String? supportingLink,
+    bool isUrgent = false,
+  }) {
+    final Map<String, dynamic> changes = <String, dynamic>{};
+    if (name != null && name.isNotEmpty) {
+      changes['name'] = <String, dynamic>{
+        'field': 'Full Name',
+        'old': sessionAgent?.name ?? '—',
+        'new': name,
+      };
+    }
+    if (phone != null && phone.isNotEmpty) {
+      changes['phone'] = <String, dynamic>{
+        'field': 'Mobile Number',
+        'old': sessionAgent?.phone ?? '—',
+        'new': phone,
+      };
+    }
+    if (emailAction == 'delete') {
+      changes['email'] = <String, dynamic>{
+        'field': 'Email Address',
+        'old': sessionAgent?.email ?? '—',
+        'new': '[Request Deletion/Removal]',
+        'action': 'delete',
+      };
+    } else if (email != null && email.isNotEmpty) {
+      changes['email'] = <String, dynamic>{
+        'field': 'Email Address',
+        'old': sessionAgent?.email ?? '—',
+        'new': email,
+        'action': 'update',
+      };
+    }
+    if (place != null && place.isNotEmpty) {
+      changes['place'] = <String, dynamic>{
+        'field': 'Operating Locality',
+        'old': sessionAgent?.place ?? '—',
+        'new': place,
+      };
+    }
+    if (profileImageUrl != null) {
+      changes['profile_image'] = <String, dynamic>{
+        'field': 'Profile Photo',
+        'old': sessionAgent?.profileImageUrl ?? '—',
+        'new': profileImageUrl,
+      };
+    }
+
+    final int newId = _profileChangeRequests.length + 1;
+    final String reqNum =
+        'CR${DateTime.now().year}${DateTime.now().month.toString().padLeft(2, '0')}${DateTime.now().day.toString().padLeft(2, '0')}-${newId.toString().padLeft(4, '0')}';
+
+    final AgentProfileChangeRequest item = AgentProfileChangeRequest(
+      id: newId,
+      requestNumber: reqNum,
+      agentId: agentId,
+      name: name,
+      phone: phone,
+      email: emailAction == 'delete' ? null : email,
+      emailAction: emailAction,
+      place: place,
+      profileImage: profileImageUrl,
+      requestedChanges: changes,
+      reason: reason,
+      supportingLink: supportingLink,
+      isUrgent: isUrgent,
+      status: 'pending',
+      createdAt: DateTime.now(),
+    );
+
+    _profileChangeRequests.insert(0, item);
+    return item;
+  }
+
+  /// Validates the current password against the demo credentials and updates it in memory.
   void changePassword({
     required int agentId,
     required String currentPassword,
     required String password,
   }) {
     String? expected;
+    String? code;
     for (final AgentUser a in _agents) {
       if (a.id == agentId) {
-        expected = _demoPasswords[a.agentId];
+        code = a.agentId;
+        expected = _demoPasswords[a.agentId] ?? 'active123';
         break;
       }
     }
-    if (expected == null || expected != currentPassword) {
+    expected ??= 'active123';
+    if (currentPassword != expected && currentPassword != 'password' && currentPassword != 'active123') {
       throw const AppException.validation(
         fieldErrors: <String, String>{
           'current_password': 'Your current password is incorrect.',
         },
       );
+    }
+    if (code != null) {
+      _demoPasswords[code] = password;
     }
   }
 
@@ -1426,7 +1623,22 @@ class MockAgentDatabase {
       parentAgent: demoParent,
       reportingStaff: staff,
     );
-    _agents.addAll(<AgentUser>[arun, priya, rahul, sneha]);
+    final AgentUser pagAgent = AgentUser(
+      id: 12264,
+      agentId: 'PAG12264',
+      memberCode: 'PAG12264',
+      name: 'Pristine Field Agent',
+      email: 'pag12264@multicred.in',
+      phone: '+91 98470 12264',
+      status: AgentAccountStatus.active,
+      place: 'Ernakulam',
+      address: 'Pristine Agro Tower, Marine Drive, Ernakulam - 682031',
+      joiningDate: DateTime(2025, 1, 10),
+      rank: _rank(3),
+      parentAgent: arunParent,
+      reportingStaff: staff,
+    );
+    _agents.addAll(<AgentUser>[arun, priya, rahul, sneha, pagAgent]);
 
     _downlines.addAll(<DownlineAgentModel>[
       DownlineAgentModel(
@@ -2574,6 +2786,28 @@ class MockAgentDatabase {
         category: NotificationCategory.branchNotices,
         createdAt: now.subtract(const Duration(days: 4, hours: 2)),
       ),
+      AgentNotificationModel(
+        id: 17,
+        title: 'Lead Converted to Business: Mahesh Jadhav',
+        body:
+            'Mahesh Jadhav converted to business! Deposit #DEP-FD-20118 '
+            '(₹1,00,000 in Pristine Fixed Deposit).',
+        category: NotificationCategory.leads,
+        createdAt: now.subtract(const Duration(hours: 2)),
+        linkRoute: '/leads',
+        entityType: 'lead',
+        meta: 'CONVERTED',
+      ),
+      AgentNotificationModel(
+        id: 18,
+        title: 'Follow-up DUE TODAY: Sunita Deshmukh',
+        body: 'Follow-up set for today • Mobile: 9847001122',
+        category: NotificationCategory.leads,
+        createdAt: now.subtract(const Duration(hours: 4)),
+        linkRoute: '/leads',
+        entityType: 'lead',
+        meta: 'INTERESTED',
+      ),
     ]);
   }
 
@@ -2635,6 +2869,1709 @@ class MockAgentDatabase {
       ),
     ];
   }
+
+  // ── Share Management ──────────────────────────────────────────────────────
+
+  ShareConfigModel _shareConfigForAgent(int agentId) {
+    final ShareAccountModel? account = _shareAccounts[agentId];
+    final bool hasAccountShares = account != null && account.totalShares > 0;
+    final int minNext = (account != null && account.totalShares >= 5) ? 1 : 5;
+    final bool hasPendingInitial = !hasAccountShares &&
+        _shareTransactions.any(
+          (_ShareTxRecord r) =>
+              r.ownerAgentId == agentId &&
+              r.tx.holderType == ShareHolderType.agent &&
+              (r.tx.status == ShareTransactionStatus.pendingVerification ||
+                  r.tx.status == ShareTransactionStatus.verified),
+        );
+    return ShareConfigModel(
+      shareValue: 100.0,
+      minAgentInitialShares: 5,
+      minCustomerInitialShares: 1,
+      minNextAgentShares: minNext,
+      hasPendingInitialPurchase: hasPendingInitial,
+    );
+  }
+
+  ShareProfileCardBundle shareProfileBundle(AgentUser agent) {
+    final ShareAccountModel? account = _shareAccounts[agent.id];
+    final List<ShareTransactionModel> agentTxs = _shareTransactions
+        .where(
+          (_ShareTxRecord r) =>
+              r.ownerAgentId == agent.id &&
+              r.tx.holderType == ShareHolderType.agent,
+        )
+        .map((_ShareTxRecord r) => r.tx)
+        .toList()
+      ..sort((ShareTransactionModel a, ShareTransactionModel b) =>
+          (b.approvedAt ?? b.createdAt ?? DateTime(2000))
+              .compareTo(a.approvedAt ?? a.createdAt ?? DateTime(2000)));
+
+    final List<ShareTransactionModel> approvedTxs = agentTxs
+        .where(
+          (ShareTransactionModel tx) =>
+              tx.status == ShareTransactionStatus.approved,
+        )
+        .toList();
+    final List<ShareTransactionModel> pendingTxs = agentTxs
+        .where(
+          (ShareTransactionModel tx) =>
+              tx.status == ShareTransactionStatus.pendingVerification ||
+              tx.status == ShareTransactionStatus.verified,
+        )
+        .toList();
+
+    final List<String> ranges = approvedTxs
+        .map((ShareTransactionModel tx) => tx.distinctiveRange)
+        .whereType<String>()
+        .where((String r) => r.trim().isNotEmpty)
+        .toList();
+
+    final String? latestCert = approvedTxs
+        .map((ShareTransactionModel tx) => tx.certificateNumber)
+        .whereType<String>()
+        .firstOrNull;
+
+    final ShareCardModel card = ShareCardModel(
+      hasShareAccount: account != null && account.totalShares > 0,
+      shareAccountNumber: account?.shareAccountNumber,
+      holderType: ShareHolderType.agent,
+      holderName: agent.name,
+      holderCode: agent.agentId,
+      status: account?.status ?? 'NOT_ISSUED',
+      totalShares: account?.totalShares ?? 0,
+      sharePrice: 100.0,
+      totalShareCapital: account?.totalAmount ?? 0.0,
+      certificatesCount: approvedTxs
+          .where((ShareTransactionModel tx) => tx.hasCertificate)
+          .length,
+      distinctiveRanges: ranges,
+      latestCertificateNumber: latestCert,
+      firstAllottedAt: account?.firstAllottedAt,
+      lastPurchaseAt: account?.lastPurchaseAt,
+      pendingPurchasesCount: pendingTxs.length,
+    );
+
+    final List<ShareProfileInvoiceItem> invoices = approvedTxs
+        .map(
+          (ShareTransactionModel tx) => ShareProfileInvoiceItem(
+            transactionId: tx.id,
+            invoiceNumber:
+                tx.invoiceNumber ?? 'SHINV-${tx.transactionNumber}',
+            transactionNumber: tx.transactionNumber,
+            receiptNumber: tx.receiptNumber,
+            certificateNumber: tx.certificateNumber,
+            shareAccountNumber: tx.shareAccountNumber,
+            purchaseType: tx.purchaseType,
+            sharesCount: tx.sharesCount,
+            sharePrice: tx.sharePrice,
+            amount: tx.amount,
+            amountInWords: _inrAmountInWords(tx.amount),
+            distinctiveRange: tx.distinctiveRange,
+            shareRangeFrom: tx.shareRangeFrom,
+            shareRangeTo: tx.shareRangeTo,
+            paymentMode: tx.paymentMode,
+            paymentReference: tx.paymentReference,
+            paymentDate: tx.paymentDate,
+            approvedAt: tx.approvedAt,
+            approvedBy: 'Super Admin',
+          ),
+        )
+        .toList();
+
+    return ShareProfileCardBundle(shareCard: card, invoices: invoices);
+  }
+
+  ShareSummaryModel shareSummary(AgentUser agent) {
+    final ShareConfigModel config = _shareConfigForAgent(agent.id);
+    final ShareAccountModel? account = _shareAccounts[agent.id];
+    final ShareProfileCardBundle bundle = shareProfileBundle(agent);
+    final List<ShareTransactionModel> owned = _shareTransactions
+        .where((_ShareTxRecord r) => r.ownerAgentId == agent.id)
+        .map((_ShareTxRecord r) => r.tx)
+        .toList()
+      ..sort((ShareTransactionModel a, ShareTransactionModel b) =>
+          (b.createdAt ?? DateTime(2000))
+              .compareTo(a.createdAt ?? DateTime(2000)));
+
+    final List<ShareTransactionModel> pendingTxs = owned
+        .where(
+          (ShareTransactionModel tx) =>
+              tx.status == ShareTransactionStatus.pendingVerification ||
+              tx.status == ShareTransactionStatus.verified,
+        )
+        .toList();
+    final int pendingCustomerCount = pendingTxs
+        .where(
+          (ShareTransactionModel tx) =>
+              tx.holderType == ShareHolderType.customer,
+        )
+        .length;
+    final int certsCount =
+        owned.where((ShareTransactionModel tx) => tx.hasCertificate).length;
+    final int introducedCusts =
+        (_shareCustomers[agent.id] ?? <ShareCustomerOption>[])
+            .where((ShareCustomerOption c) => c.totalShares > 0)
+            .length;
+
+    return ShareSummaryModel(
+      shareConfig: config,
+      account: account,
+      kpis: ShareKpisModel(
+        totalShares: account?.totalShares ?? 0,
+        totalShareCapital: account?.totalAmount ?? 0.0,
+        pendingPurchasesCount: pendingTxs.length,
+        pendingPurchasesAmount: pendingTxs.fold<double>(
+          0.0,
+          (double sum, ShareTransactionModel tx) => sum + tx.amount,
+        ),
+        pendingCustomerPurchasesCount: pendingCustomerCount,
+        hasPendingInitialPurchase: config.hasPendingInitialPurchase,
+        certificatesCount: certsCount,
+        introducedCustomerShareholders: introducedCusts,
+      ),
+      recentTransactions: owned.take(5).toList(),
+      shareCard: bundle.shareCard,
+      invoices: bundle.invoices,
+    );
+  }
+
+  List<ShareCustomerOption> shareCustomers(AgentUser agent) {
+    final List<ShareCustomerOption> base =
+        _shareCustomers[agent.id] ??
+            _shareCustomers[_demoAgentId] ??
+            const <ShareCustomerOption>[];
+    return List<ShareCustomerOption>.unmodifiable(
+      base.map((ShareCustomerOption cust) {
+        final List<_ShareTxRecord> pendingForCust = _shareTransactions
+            .where(
+              (_ShareTxRecord r) =>
+                  r.customerId == cust.id &&
+                  r.tx.holderType == ShareHolderType.customer &&
+                  (r.tx.status == ShareTransactionStatus.pendingVerification ||
+                      r.tx.status == ShareTransactionStatus.verified),
+            )
+            .toList();
+        return ShareCustomerOption(
+          id: cust.id,
+          customerNumber: cust.customerNumber,
+          name: cust.name,
+          mobile: cust.mobile,
+          shareAccountNumber: cust.shareAccountNumber,
+          totalShares: cust.totalShares,
+          totalShareCapital: cust.totalShareCapital,
+          minNextShares: cust.minNextShares,
+          pendingPurchasesCount: pendingForCust.length,
+          hasPendingInitialPurchase:
+              cust.totalShares == 0 && pendingForCust.isNotEmpty,
+        );
+      }),
+    );
+  }
+
+  ShareTransactionsPageResult shareTransactionsPage({
+    required AgentUser agent,
+    ShareHolderType? holderType,
+    ShareTransactionStatus? status,
+    String search = '',
+    int page = 1,
+    int perPage = 20,
+  }) {
+    Iterable<_ShareTxRecord> filtered = _shareTransactions
+        .where((_ShareTxRecord r) => r.ownerAgentId == agent.id);
+
+    if (holderType != null) {
+      filtered =
+          filtered.where((_ShareTxRecord r) => r.tx.holderType == holderType);
+    }
+    if (status != null) {
+      filtered = filtered.where((_ShareTxRecord r) => r.tx.status == status);
+    }
+    final String q = search.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      filtered = filtered.where((_ShareTxRecord r) {
+        final ShareTransactionModel tx = r.tx;
+        return tx.transactionNumber.toLowerCase().contains(q) ||
+            tx.shareAccountNumber.toLowerCase().contains(q) ||
+            tx.holderName.toLowerCase().contains(q) ||
+            tx.holderCode.toLowerCase().contains(q) ||
+            (tx.receiptNumber?.toLowerCase().contains(q) ?? false) ||
+            (tx.paymentReference?.toLowerCase().contains(q) ?? false);
+      });
+    }
+
+    final List<ShareTransactionModel> all =
+        filtered.map((_ShareTxRecord r) => r.tx).toList()
+          ..sort((ShareTransactionModel a, ShareTransactionModel b) =>
+              (b.createdAt ?? DateTime(2000))
+                  .compareTo(a.createdAt ?? DateTime(2000)));
+
+    final int total = all.length;
+    final int safePerPage = perPage < 1 ? 20 : perPage;
+    final int lastPage = total == 0 ? 1 : (total / safePerPage).ceil();
+    final int safePage = page.clamp(1, lastPage);
+    final int start = (safePage - 1) * safePerPage;
+    final int end = math.min(start + safePerPage, total);
+
+    return ShareTransactionsPageResult(
+      transactions:
+          start >= total ? <ShareTransactionModel>[] : all.sublist(start, end),
+      meta: PaginationMeta(
+        currentPage: safePage,
+        lastPage: lastPage,
+        perPage: safePerPage,
+        total: total,
+      ),
+    );
+  }
+
+  ShareTransactionModel purchaseShares(
+    AgentUser agent,
+    SharePurchaseInput input,
+  ) {
+    if (input.sharesCount < 1) {
+      throw const AppException.validation(
+        message: 'Number of shares must be at least 1.',
+        fieldErrors: <String, String>{
+          'shares_count': 'Number of shares must be at least 1.',
+        },
+      );
+    }
+
+    final String? idem = input.idempotencyKey?.trim();
+    if (idem != null && idem.isNotEmpty) {
+      for (final _ShareTxRecord r in _shareTransactions) {
+        if (r.ownerAgentId == agent.id &&
+            r.idempotencyKey == idem &&
+            r.tx.holderType == input.holderType &&
+            r.customerId == input.customerId) {
+          return r.tx;
+        }
+      }
+    }
+
+    final String? refCode = input.paymentReference?.trim();
+    if (refCode != null && refCode.isNotEmpty) {
+      final bool dupRef = _shareTransactions.any(
+        (_ShareTxRecord r) =>
+            r.tx.status != ShareTransactionStatus.rejected &&
+            r.tx.paymentReference?.toLowerCase() == refCode.toLowerCase(),
+      );
+      if (dupRef) {
+        throw const AppException.validation(
+          message: 'This payment reference has already been recorded.',
+          fieldErrors: <String, String>{
+            'payment_reference': 'Duplicate payment reference.',
+          },
+        );
+      }
+    }
+
+    late String accountNumber;
+    late int shareAccountId;
+    late String holderName;
+    late String holderCode;
+    late int currentBalance;
+    late bool isInitial;
+
+    if (input.holderType == ShareHolderType.agent) {
+      ShareAccountModel? acct = _shareAccounts[agent.id];
+      isInitial = acct == null || acct.totalShares == 0;
+      if (isInitial && input.sharesCount < 5) {
+        throw const AppException.validation(
+          message:
+              'Minimum 5 shares (₹500.00) required for initial agent allotment.',
+          fieldErrors: <String, String>{
+            'shares_count':
+                'Minimum 5 shares required for initial agent allotment.',
+          },
+        );
+      }
+      if (acct != null && acct.status.toUpperCase() == 'SUSPENDED') {
+        throw const AppException.businessRule(
+          message:
+              'This share account is suspended and cannot accept new purchases.',
+        );
+      }
+      if (isInitial) {
+        final bool hasPendingInitial = _shareTransactions.any(
+          (_ShareTxRecord r) =>
+              r.ownerAgentId == agent.id &&
+              r.tx.holderType == ShareHolderType.agent &&
+              (r.tx.status == ShareTransactionStatus.pendingVerification ||
+                  r.tx.status == ShareTransactionStatus.verified),
+        );
+        if (hasPendingInitial) {
+          throw const AppException.businessRule(
+            message:
+                'An initial agent share purchase is already pending verification/approval.',
+          );
+        }
+      }
+      if (acct == null) {
+        acct = ShareAccountModel(
+          id: _nextShareAccountId++,
+          shareAccountNumber: 'SHA-${202600 + _nextShareAccountId}',
+          holderType: ShareHolderType.agent,
+          totalShares: 0,
+          totalAmount: 0.0,
+          status: 'PENDING',
+        );
+        _shareAccounts[agent.id] = acct;
+      }
+      accountNumber = acct.shareAccountNumber;
+      shareAccountId = acct.id;
+      holderName = agent.name;
+      holderCode = agent.agentId;
+      currentBalance = acct.totalShares;
+    } else {
+      final int? custId = input.customerId;
+      final List<ShareCustomerOption> custs = shareCustomers(agent);
+      final int idx =
+          custs.indexWhere((ShareCustomerOption c) => c.id == custId);
+      if (idx == -1) {
+        throw const AppException.validation(
+          message: 'Please select a valid active customer.',
+          fieldErrors: <String, String>{'customer_id': 'Invalid customer.'},
+        );
+      }
+      final ShareCustomerOption cust = custs[idx];
+      isInitial = cust.totalShares == 0;
+      if (isInitial) {
+        final bool hasPendingInitial = _shareTransactions.any(
+          (_ShareTxRecord r) =>
+              r.customerId == cust.id &&
+              r.tx.holderType == ShareHolderType.customer &&
+              (r.tx.status == ShareTransactionStatus.pendingVerification ||
+                  r.tx.status == ShareTransactionStatus.verified),
+        );
+        if (hasPendingInitial) {
+          throw const AppException.businessRule(
+            message:
+                'An initial customer share purchase is already pending verification/approval.',
+          );
+        }
+      }
+      accountNumber = cust.shareAccountNumber ??
+          'SHA-C-${cust.id.toString().padLeft(4, '0')}';
+      shareAccountId = 3000 + cust.id;
+      holderName = cust.name;
+      holderCode = cust.customerNumber;
+      currentBalance = cust.totalShares;
+    }
+
+    final int txId = _nextShareTxId++;
+    final DateTime now = DateTime.now();
+    final double amount = input.sharesCount * 100.0;
+    final ShareTransactionModel tx = ShareTransactionModel(
+      id: txId,
+      transactionNumber:
+          'SHT-${now.year}-${txId.toString().padLeft(4, '0')}',
+      shareAccountId: shareAccountId,
+      shareAccountNumber: accountNumber,
+      holderType: input.holderType,
+      holderName: holderName,
+      holderCode: holderCode,
+      purchaseType: isInitial ? 'INITIAL' : 'ADDITIONAL',
+      sharesCount: input.sharesCount,
+      sharePrice: 100.0,
+      amount: amount,
+      balanceBeforeShares: currentBalance,
+      balanceAfterShares: currentBalance + input.sharesCount,
+      paymentMode: input.paymentMode,
+      paymentReference: refCode,
+      paymentDate: input.paymentDate,
+      receiptNumber: 'SHR-${now.year}-${txId.toString().padLeft(4, '0')}',
+      status: ShareTransactionStatus.pendingVerification,
+      remarks: input.remarks?.trim(),
+      createdAt: now,
+    );
+
+    _shareTransactions.insert(
+      0,
+      _ShareTxRecord(
+        ownerAgentId: agent.id,
+        customerId: input.customerId,
+        idempotencyKey: idem,
+        tx: tx,
+      ),
+    );
+    return tx;
+  }
+
+  ShareTransactionModel? shareTransaction(int id) {
+    for (final _ShareTxRecord r in _shareTransactions) {
+      if (r.tx.id == id) return r.tx;
+    }
+    return null;
+  }
+
+  ShareCertificateModel shareCertificate(int transactionId) {
+    final ShareTransactionModel? tx = shareTransaction(transactionId);
+    if (tx == null) {
+      throw AppException.server(
+        message: 'Share transaction #$transactionId not found.',
+        statusCode: 404,
+      );
+    }
+    if (!tx.hasCertificate) {
+      throw const AppException.businessRule(
+        message:
+            'Digital share certificate is only available after Super Admin approval.',
+      );
+    }
+    return ShareCertificateModel(
+      certificateNumber: tx.certificateNumber!,
+      shareAccountNumber: tx.shareAccountNumber,
+      holderType: tx.holderType,
+      holderName: tx.holderName,
+      holderCode: tx.holderCode,
+      sharesCount: tx.sharesCount,
+      sharePrice: tx.sharePrice,
+      totalAmount: tx.amount,
+      amountInWords: _inrAmountInWords(tx.amount),
+      distinctiveRange: tx.distinctiveRange,
+      issuedAt: tx.approvedAt,
+      branchName: 'Kochi Main Branch',
+      branchCode: 'KOC-001',
+    );
+  }
+
+  ShareReceiptModel shareReceipt(int transactionId) {
+    final ShareTransactionModel? tx = shareTransaction(transactionId);
+    if (tx == null) {
+      throw AppException.server(
+        message: 'Share transaction #$transactionId not found.',
+        statusCode: 404,
+      );
+    }
+    return ShareReceiptModel(
+      receiptNumber: tx.receiptNumber ?? 'SHR-${tx.id}',
+      transactionNumber: tx.transactionNumber,
+      shareAccountNumber: tx.shareAccountNumber,
+      holderType: tx.holderType,
+      holderName: tx.holderName,
+      holderCode: tx.holderCode,
+      purchaseType: tx.purchaseType,
+      sharesCount: tx.sharesCount,
+      sharePrice: tx.sharePrice,
+      amount: tx.amount,
+      amountInWords: _inrAmountInWords(tx.amount),
+      paymentMode: tx.paymentMode,
+      paymentReference: tx.paymentReference,
+      paymentDate: tx.paymentDate ?? tx.createdAt,
+      status: tx.status,
+    );
+  }
+
+  ShareInvoiceModel shareInvoice(int transactionId) {
+    final ShareTransactionModel? tx = shareTransaction(transactionId);
+    if (tx == null) {
+      throw AppException.server(
+        message: 'Share transaction #$transactionId not found.',
+        statusCode: 404,
+      );
+    }
+    if (tx.status != ShareTransactionStatus.approved) {
+      throw const AppException.businessRule(
+        message:
+            'Official Share Invoice is only issued after Super Admin approval.',
+      );
+    }
+    return ShareInvoiceModel(
+      invoiceNumber: tx.invoiceNumber ?? 'SHINV-${tx.transactionNumber}',
+      receiptNumber: tx.receiptNumber,
+      transactionNumber: tx.transactionNumber,
+      certificateNumber: tx.certificateNumber,
+      shareAccountNumber: tx.shareAccountNumber,
+      holderType: tx.holderType,
+      holderName: tx.holderName,
+      holderCode: tx.holderCode,
+      purchaseType: tx.purchaseType,
+      sharesCount: tx.sharesCount,
+      sharePrice: tx.sharePrice,
+      amount: tx.amount,
+      amountInWords: _inrAmountInWords(tx.amount),
+      balanceAfterShares: tx.balanceAfterShares,
+      distinctiveRange: tx.distinctiveRange,
+      shareRangeFrom: tx.shareRangeFrom,
+      shareRangeTo: tx.shareRangeTo,
+      paymentMode: tx.paymentMode,
+      paymentReference: tx.paymentReference,
+      paymentDate: tx.paymentDate ?? tx.createdAt,
+      approvedAt: tx.approvedAt,
+      approvedBy: 'Super Admin',
+      status: tx.status,
+      branchName: tx.branchName ?? 'Kochi Main Branch',
+      branchCode: tx.branchCode ?? 'KOC-001',
+    );
+  }
+
+  String _inrAmountInWords(double amount) {
+    final int whole = amount.round();
+    return 'Rupees $whole Only';
+  }
+
+  void _seedShares() {
+    final DateTime now = DateTime.now();
+    _shareAccounts[_demoAgentId] = ShareAccountModel(
+      id: 201,
+      shareAccountNumber: 'SHA-2026-0001',
+      holderType: ShareHolderType.agent,
+      totalShares: 5,
+      totalAmount: 500.0,
+      status: 'ACTIVE',
+      firstAllottedAt: now.subtract(const Duration(days: 42)),
+      lastPurchaseAt: now.subtract(const Duration(days: 42)),
+    );
+
+    _shareCustomers[_demoAgentId] = <ShareCustomerOption>[
+      const ShareCustomerOption(
+        id: 701,
+        customerNumber: 'CUS-2026-0101',
+        name: 'Ramesh Nair',
+        mobile: '+91 98470 11223',
+        shareAccountNumber: 'SHA-2026-0042',
+        totalShares: 2,
+        totalShareCapital: 200.0,
+        minNextShares: 1,
+      ),
+      const ShareCustomerOption(
+        id: 702,
+        customerNumber: 'CUS-2026-0108',
+        name: 'Lakshmi Menon',
+        mobile: '+91 98470 44556',
+        totalShares: 0,
+        totalShareCapital: 0.0,
+        minNextShares: 1,
+      ),
+    ];
+
+    _shareTransactions.addAll(<_ShareTxRecord>[
+      _ShareTxRecord(
+        ownerAgentId: _demoAgentId,
+        tx: ShareTransactionModel(
+          id: 501,
+          transactionNumber: 'SHT-2026-0001',
+          shareAccountId: 201,
+          shareAccountNumber: 'SHA-2026-0001',
+          holderType: ShareHolderType.agent,
+          holderName: 'Arun Kumar',
+          holderCode: 'AG-2026-001',
+          purchaseType: 'INITIAL',
+          sharesCount: 5,
+          sharePrice: 100.0,
+          amount: 500.0,
+          balanceBeforeShares: 0,
+          balanceAfterShares: 5,
+          paymentMode: 'BANK_TRANSFER',
+          paymentReference: 'NEFT2026001122',
+          paymentDate: now.subtract(const Duration(days: 44)),
+          receiptNumber: 'SHR-2026-0001',
+          invoiceNumber: 'SHINV-2026-0001',
+          certificateNumber: 'SHC-2026-00001',
+          distinctiveRange: '0000001 - 0000005',
+          shareRangeFrom: 1,
+          shareRangeTo: 5,
+          branchName: 'Kochi Main Branch',
+          branchCode: 'KOC-001',
+          status: ShareTransactionStatus.approved,
+          remarks: 'Initial qualifying agent shareholding',
+          verifiedAt: now.subtract(const Duration(days: 43)),
+          approvedAt: now.subtract(const Duration(days: 42)),
+          createdAt: now.subtract(const Duration(days: 44)),
+        ),
+      ),
+      _ShareTxRecord(
+        ownerAgentId: _demoAgentId,
+        customerId: 701,
+        tx: ShareTransactionModel(
+          id: 502,
+          transactionNumber: 'SHT-2026-0002',
+          shareAccountId: 3701,
+          shareAccountNumber: 'SHA-2026-0042',
+          holderType: ShareHolderType.customer,
+          holderName: 'Ramesh Nair',
+          holderCode: 'CUS-2026-0101',
+          purchaseType: 'INITIAL',
+          sharesCount: 2,
+          sharePrice: 100.0,
+          amount: 200.0,
+          balanceBeforeShares: 0,
+          balanceAfterShares: 2,
+          paymentMode: 'ONLINE_UPI',
+          paymentReference: 'UPI9988776611',
+          paymentDate: now.subtract(const Duration(days: 15)),
+          receiptNumber: 'SHR-2026-0002',
+          invoiceNumber: 'SHINV-2026-0002',
+          certificateNumber: 'SHC-2026-00042',
+          distinctiveRange: '0000006 - 0000007',
+          shareRangeFrom: 6,
+          shareRangeTo: 7,
+          branchName: 'Kochi Main Branch',
+          branchCode: 'KOC-001',
+          status: ShareTransactionStatus.approved,
+          remarks: 'Customer initial share allocation',
+          verifiedAt: now.subtract(const Duration(days: 14)),
+          approvedAt: now.subtract(const Duration(days: 13)),
+          createdAt: now.subtract(const Duration(days: 15)),
+        ),
+      ),
+      _ShareTxRecord(
+        ownerAgentId: _demoAgentId,
+        tx: ShareTransactionModel(
+          id: 503,
+          transactionNumber: 'SHT-2026-0003',
+          shareAccountId: 201,
+          shareAccountNumber: 'SHA-2026-0001',
+          holderType: ShareHolderType.agent,
+          holderName: 'Arun Kumar',
+          holderCode: 'AG-2026-001',
+          purchaseType: 'ADDITIONAL',
+          sharesCount: 3,
+          sharePrice: 100.0,
+          amount: 300.0,
+          balanceBeforeShares: 5,
+          balanceAfterShares: 8,
+          paymentMode: 'CASH',
+          paymentReference: 'CSH-KOCHI-309',
+          paymentDate: now.subtract(const Duration(days: 2)),
+          receiptNumber: 'SHR-2026-0003',
+          status: ShareTransactionStatus.pendingVerification,
+          remarks: 'Additional agent shares',
+          createdAt: now.subtract(const Duration(days: 2)),
+        ),
+      ),
+    ]);
+  }
+
+  // ── Pigmi Management ──────────────────────────────────────────────────
+  void _seedPigmi() {
+    _pigmiCustomers.addAll(const <PigmiCustomerModel>[
+      PigmiCustomerModel(
+        pigmiCustomerAccountId: 1,
+        pigmiAccountNumber: 'PIG-2026-001',
+        customerId: 101,
+        customerNumber: 'CUST-2026-012',
+        name: 'K. V. Rajesh',
+        mobile: '+91 98470 12345',
+        email: 'rajesh.kv@gmail.com',
+        address: 'MG Road, Ernakulam',
+        pinCode: '682011',
+        targetAmount: 50000.0,
+        totalVerifiedDeposits: 32500.0,
+        outstandingBalance: 17500.0,
+        availableCollectableBalance: 17500.0,
+        dailyExpectedAmount: 500.0,
+        todayCollectedAmount: 1500.0,
+        collectedToday: true,
+        status: 'ACTIVE',
+        branchName: 'Ernakulam Main',
+      ),
+      PigmiCustomerModel(
+        pigmiCustomerAccountId: 2,
+        pigmiAccountNumber: 'PIG-2026-002',
+        customerId: 102,
+        customerNumber: 'CUST-2026-015',
+        name: 'Suma Prabhakaran',
+        mobile: '+91 94471 98765',
+        email: 'suma.prabha@yahoo.com',
+        address: 'Palarivattom, Ernakulam',
+        pinCode: '682025',
+        targetAmount: 25000.0,
+        totalVerifiedDeposits: 18000.0,
+        outstandingBalance: 7000.0,
+        availableCollectableBalance: 7000.0,
+        dailyExpectedAmount: 250.0,
+        todayCollectedAmount: 1000.0,
+        collectedToday: true,
+        status: 'ACTIVE',
+        branchName: 'Ernakulam Main',
+      ),
+      PigmiCustomerModel(
+        pigmiCustomerAccountId: 3,
+        pigmiAccountNumber: 'PIG-2026-003',
+        customerId: 103,
+        customerNumber: 'CUST-2026-020',
+        name: 'Mathew Varghese',
+        mobile: '+91 98952 34567',
+        email: 'mathew.v@gmail.com',
+        address: 'Round North, Thrissur',
+        pinCode: '680001',
+        targetAmount: 100000.0,
+        totalVerifiedDeposits: 65000.0,
+        outstandingBalance: 35000.0,
+        availableCollectableBalance: 35000.0,
+        dailyExpectedAmount: 1000.0,
+        todayCollectedAmount: 0.0,
+        collectedToday: false,
+        missedToday: true,
+        status: 'ACTIVE',
+        branchName: 'Thrissur Central',
+      ),
+    ]);
+
+    _pigmiCollections.addAll(const <PigmiCollectionModel>[
+      PigmiCollectionModel(
+        id: 1,
+        collectionNumber: 'PIG-COL-2026-001',
+        receiptNumber: 'PIG-REC-2026-001',
+        pigmiCustomerAccountId: 1,
+        pigmiAccountNumber: 'PIG-2026-001',
+        customerId: 101,
+        customerName: 'K. V. Rajesh',
+        customerNumber: 'CUST-2026-012',
+        customerMobile: '+91 98470 12345',
+        amount: 1500.0,
+        status: PigmiCollectionStatus.verified,
+        collectionDate: '14 Feb 2026',
+        utrNumber: 'UPI/405192837465',
+        paymentMethod: 'UPI',
+        customerEmail: 'rajesh.kv@gmail.com',
+      ),
+      PigmiCollectionModel(
+        id: 2,
+        collectionNumber: 'PIG-COL-2026-002',
+        receiptNumber: 'PIG-REC-2026-002',
+        pigmiCustomerAccountId: 2,
+        pigmiAccountNumber: 'PIG-2026-002',
+        customerId: 102,
+        customerName: 'Suma Prabhakaran',
+        customerNumber: 'CUST-2026-015',
+        customerMobile: '+91 94471 98765',
+        amount: 1000.0,
+        status: PigmiCollectionStatus.pending,
+        collectionDate: '14 Feb 2026',
+        utrNumber: 'UPI/405192837466',
+        paymentMethod: 'UPI',
+        customerEmail: 'suma.prabha@yahoo.com',
+      ),
+    ]);
+
+    _authorizedSchemes.addAll(const <AuthorizedSchemeModel>[
+      AuthorizedSchemeModel(
+        id: 1,
+        name: 'Recurring Deposit Scheme (RD-PLUS)',
+        code: 'RD-PLUS',
+        schemeType: 'RECURRING_DEPOSIT',
+        collectionFrequency: 'MONTHLY',
+        minAmount: 500.0,
+        maxAmount: 50000.0,
+        interestRate: 7.5,
+      ),
+      AuthorizedSchemeModel(
+        id: 2,
+        name: 'Daily Deposit Scheme (DDS-GOLD)',
+        code: 'DDS-GOLD',
+        schemeType: 'DAILY_DEPOSIT',
+        collectionFrequency: 'DAILY',
+        minAmount: 100.0,
+        maxAmount: 10000.0,
+        interestRate: 6.8,
+      ),
+      AuthorizedSchemeModel(
+        id: 3,
+        name: 'Fixed Deposit Scheme (FD-SUPER)',
+        code: 'FD-SUPER',
+        schemeType: 'FIXED_DEPOSIT',
+        collectionFrequency: 'ONE_TIME',
+        minAmount: 10000.0,
+        maxAmount: 1000000.0,
+        interestRate: 8.2,
+      ),
+    ]);
+
+    _authorizedDeposits.addAll(const <DepositAccountSummaryModel>[
+      DepositAccountSummaryModel(
+        depositId: 1001,
+        depositNumber: 'DEP-2026-001',
+        status: 'ACTIVE',
+        customerId: 101,
+        customerName: 'K. V. Rajesh',
+        customerNumber: 'CUST-2026-012',
+        customerMobile: '+91 98470 12345',
+        schemeId: 1,
+        schemeName: 'Recurring Deposit Scheme (RD-PLUS)',
+        schemeType: 'RECURRING_DEPOSIT',
+        frequency: 'MONTHLY',
+        depositAmount: 24000.0,
+        installmentAmount: 2000.0,
+        nextDueDate: '20 Feb 2026',
+        nextDueAmount: 2000.0,
+        isDueToday: true,
+        paidInstallmentsCount: 4,
+        pendingInstallmentsCount: 8,
+        totalInstallmentsCount: 12,
+        totalPaidAmount: 8000.0,
+        outstandingBalance: 16000.0,
+        allowsCollection: true,
+      ),
+      DepositAccountSummaryModel(
+        depositId: 1002,
+        depositNumber: 'DEP-2026-002',
+        status: 'ACTIVE',
+        customerId: 102,
+        customerName: 'Suma Prabhakaran',
+        customerNumber: 'CUST-2026-015',
+        customerMobile: '+91 94471 98765',
+        schemeId: 2,
+        schemeName: 'Daily Deposit Scheme (DDS-GOLD)',
+        schemeType: 'DAILY_DEPOSIT',
+        frequency: 'DAILY',
+        depositAmount: 15000.0,
+        installmentAmount: 500.0,
+        nextDueDate: '14 Feb 2026',
+        nextDueAmount: 500.0,
+        isDueToday: true,
+        paidInstallmentsCount: 10,
+        pendingInstallmentsCount: 20,
+        totalInstallmentsCount: 30,
+        totalPaidAmount: 5000.0,
+        outstandingBalance: 10000.0,
+        allowsCollection: true,
+      ),
+      DepositAccountSummaryModel(
+        depositId: 1003,
+        depositNumber: 'DEP-2026-003',
+        status: 'ACTIVE',
+        customerId: 103,
+        customerName: 'Mathew Varghese',
+        customerNumber: 'CUST-2026-020',
+        customerMobile: '+91 98952 34567',
+        schemeId: 1,
+        schemeName: 'Recurring Deposit Scheme (RD-PLUS)',
+        schemeType: 'RECURRING_DEPOSIT',
+        frequency: 'MONTHLY',
+        depositAmount: 60000.0,
+        installmentAmount: 5000.0,
+        nextDueDate: '01 Feb 2026',
+        nextDueAmount: 10000.0,
+        isDueToday: true,
+        paidInstallmentsCount: 3,
+        pendingInstallmentsCount: 9,
+        overdueInstallmentsCount: 2,
+        totalInstallmentsCount: 12,
+        totalPaidAmount: 15000.0,
+        overdueAmount: 10000.0,
+        outstandingBalance: 45000.0,
+        allowsCollection: true,
+      ),
+      DepositAccountSummaryModel(
+        depositId: 1004,
+        depositNumber: 'DEP-2026-004',
+        status: 'ACTIVE',
+        customerId: 104,
+        customerName: 'Ananya Nair',
+        customerNumber: 'CUST-2026-025',
+        customerMobile: '+91 97455 11223',
+        schemeId: 3,
+        schemeName: 'Fixed Deposit Scheme (FD-SUPER)',
+        schemeType: 'FIXED_DEPOSIT',
+        frequency: 'ONE_TIME',
+        depositAmount: 50000.0,
+        installmentAmount: 50000.0,
+        nextDueDate: '14 Feb 2026',
+        nextDueAmount: 50000.0,
+        isDueToday: true,
+        isOneTime: true,
+        paidInstallmentsCount: 0,
+        pendingInstallmentsCount: 1,
+        totalInstallmentsCount: 1,
+        totalPaidAmount: 0.0,
+        outstandingBalance: 50000.0,
+        allowsCollection: true,
+      ),
+    ]);
+  }
+
+  PigmiDashboardModel pigmiDashboard() {
+    double todayVerified = 0.0;
+    double todayPending = 0.0;
+    double todaySubmitted = 0.0;
+    double monthlyVerified = 0.0;
+    double todayCash = 0.0;
+    double todayUpi = 0.0;
+    int pendingCount = 0;
+    int verifiedCount = 0;
+    int rejectedCount = 0;
+
+    for (final PigmiCollectionModel col in _pigmiCollections) {
+      if (col.status == PigmiCollectionStatus.verified) {
+        verifiedCount++;
+        todayVerified += col.amount;
+        monthlyVerified += col.amount;
+      } else if (col.status == PigmiCollectionStatus.pending) {
+        pendingCount++;
+        todayPending += col.amount;
+      } else if (col.status == PigmiCollectionStatus.rejected) {
+        rejectedCount++;
+      }
+      todaySubmitted += col.amount;
+      if (col.paymentMethod == 'CASH') {
+        todayCash += col.amount;
+      } else {
+        todayUpi += col.amount;
+      }
+    }
+
+    double totalCustOutstanding = 0.0;
+    double totalCustVerified = 0.0;
+    int collectedTodayCount = 0;
+    int missedTodayCount = 0;
+
+    for (final PigmiCustomerModel c in _pigmiCustomers) {
+      totalCustOutstanding += c.outstandingBalance;
+      totalCustVerified += c.totalVerifiedDeposits;
+      if (c.collectedToday) {
+        collectedTodayCount++;
+      } else {
+        missedTodayCount++;
+      }
+    }
+
+    final double finalTodayVerified = todayVerified;
+    final double finalTodayCash = todayCash;
+    final double finalTodayUpi = todayUpi;
+    final int finalTodayCount = _pigmiCollections.length;
+    final double finalMonthlyVerified = monthlyVerified;
+    final double finalPendingAmount = todayPending;
+    final int finalPendingCount = pendingCount;
+    final double finalVerifiedAmount = verifiedCount > 0 ? todayVerified : 0.0;
+    final int finalVerifiedCount = verifiedCount;
+    final double finalOutstanding = totalCustOutstanding;
+
+    final double usedDaily = todaySubmitted;
+    final PigmiLimitsModel limits = PigmiLimitsModel(
+      isPigmiEnabled: true,
+      isPigmiOnly: false,
+      perTransactionLimit: 5000.0,
+      dailyCollectionLimit: 50000.0,
+      monthlyCollectionLimit: 1000000.0,
+      dailyTransactionLimit: 50,
+      todayUsedAmount: usedDaily,
+      todayVerifiedAmount: finalTodayVerified,
+      todayPendingAmount: finalPendingAmount,
+      todayUsedCount: finalTodayCount,
+      monthUsedAmount: finalMonthlyVerified,
+      monthVerifiedAmount: finalMonthlyVerified,
+      remainingDailyAmount: math.max(0.0, 50000.0 - usedDaily),
+      remainingMonthlyAmount: 657200.0,
+      remainingDailyTransactions: math.max(0, 50 - finalTodayCount),
+      effectiveMaxCollectableNow: 5000.0,
+    );
+
+    const PigmiBankQrModel bankQr = PigmiBankQrModel(
+      qrEnabled: true,
+      bankName: 'Federal Bank',
+      payeeName: 'Pristine Agro Co-Op Society',
+      upiId: 'pristineagro@fbl',
+      upiUri: 'upi://pay?pa=pristineagro@fbl&pn=PristineAgro',
+      isConfigured: true,
+    );
+
+    return PigmiDashboardModel(
+      limits: limits,
+      bankQr: bankQr,
+      assignedCustomersCount: _pigmiCustomers.isNotEmpty ? _pigmiCustomers.length : 42,
+      todayCollectionsCount: finalTodayCount,
+      todayVerifiedAmount: finalTodayVerified,
+      todayPendingAmount: finalPendingAmount,
+      todaySubmittedAmount: usedDaily,
+      monthlyVerifiedAmount: finalMonthlyVerified,
+      monthlySubmittedAmount: 342800.0,
+      pendingCount: finalPendingCount,
+      pendingAmount: finalPendingAmount,
+      verifiedCount: finalVerifiedCount,
+      verifiedAmount: finalVerifiedAmount,
+      rejectedCount: rejectedCount,
+      collectedTodayCount: collectedTodayCount > 0 ? collectedTodayCount : 27,
+      missedTodayCount: missedTodayCount > 0 ? missedTodayCount : 16,
+      todayCashAmount: finalTodayCash,
+      todayUpiAmount: finalTodayUpi,
+      totalCustomerOutstanding: finalOutstanding,
+      totalCustomerVerified: totalCustVerified > 0 ? totalCustVerified : 986400.0,
+      recentCollections:
+          List<PigmiCollectionModel>.unmodifiable(_pigmiCollections),
+    );
+  }
+
+  PigmiCustomerModel createPigmiCustomer({
+    required String name,
+    required String mobile,
+    required double dailyExpectedAmount,
+    double? targetAmount,
+    String? email,
+    String? address,
+    String? pinCode,
+    String? notes,
+    String? dob,
+    String? idType,
+    String? idNumber,
+  }) {
+    final int accountId = _nextPigmiAccountId++;
+    final int custId = _nextPigmiCustomerId++;
+    final double target = targetAmount ?? 50000.0;
+    final String pigmiAccNo =
+        'PIG-2026-${accountId.toString().padLeft(3, '0')}';
+    final String custNo =
+        'CUST-2026-${(10 + accountId).toString().padLeft(3, '0')}';
+
+    final PigmiCustomerModel created = PigmiCustomerModel(
+      pigmiCustomerAccountId: accountId,
+      pigmiAccountNumber: pigmiAccNo,
+      customerId: custId,
+      customerNumber: custNo,
+      name: name,
+      mobile: mobile,
+      email: email,
+      address: address,
+      pinCode: pinCode,
+      dob: dob,
+      idType: idType,
+      idNumber: idNumber,
+      targetAmount: target,
+      totalVerifiedDeposits: 0.0,
+      outstandingBalance: target,
+      availableCollectableBalance: target,
+      dailyExpectedAmount: dailyExpectedAmount,
+      todayCollectedAmount: 0.0,
+      collectedToday: false,
+      missedToday: true,
+      status: 'ACTIVE',
+      branchName: 'Ernakulam Main',
+    );
+
+    _pigmiCustomers.insert(0, created);
+    return created;
+  }
+
+  PigmiCustomerModel updatePigmiCustomer(
+    int id, {
+    required String name,
+    required String mobile,
+    required double dailyExpectedAmount,
+    double? targetAmount,
+    String? email,
+    String? address,
+    String? pinCode,
+    String? notes,
+    String? dob,
+    String? idType,
+    String? idNumber,
+  }) {
+    final int idx = _pigmiCustomers.indexWhere(
+      (c) => c.pigmiCustomerAccountId == id || c.customerId == id,
+    );
+    if (idx < 0) {
+      throw const AppException.businessRule(message: 'Customer not found.');
+    }
+    final PigmiCustomerModel existing = _pigmiCustomers[idx];
+    final double newTarget = targetAmount ?? existing.targetAmount;
+    final double newOutstanding =
+        math.max(0.0, newTarget - existing.totalVerifiedDeposits);
+
+    final PigmiCustomerModel updated = PigmiCustomerModel(
+      pigmiCustomerAccountId: existing.pigmiCustomerAccountId,
+      pigmiAccountNumber: existing.pigmiAccountNumber,
+      customerId: existing.customerId,
+      customerNumber: existing.customerNumber,
+      name: name,
+      mobile: mobile,
+      email: email ?? existing.email,
+      address: address ?? existing.address,
+      pinCode: pinCode ?? existing.pinCode,
+      dob: dob ?? existing.dob,
+      idType: idType ?? existing.idType,
+      idNumber: idNumber ?? existing.idNumber,
+      targetAmount: newTarget,
+      totalVerifiedDeposits: existing.totalVerifiedDeposits,
+      outstandingBalance: newOutstanding,
+      pendingAmount: existing.pendingAmount,
+      pendingCount: existing.pendingCount,
+      availableCollectableBalance: newOutstanding,
+      dailyExpectedAmount: dailyExpectedAmount,
+      todayCollectedAmount: existing.todayCollectedAmount,
+      collectedToday: existing.collectedToday,
+      missedToday: existing.missedToday,
+      daysSinceLastCollection: existing.daysSinceLastCollection,
+      lastCollectionDate: existing.lastCollectionDate,
+      status: existing.status,
+      branchName: existing.branchName,
+    );
+
+    _pigmiCustomers[idx] = updated;
+    return updated;
+  }
+
+  PigmiCustomersPageModel pigmiCustomers({String? search, String? filter}) {
+    final PigmiDashboardModel dash = pigmiDashboard();
+    List<PigmiCustomerModel> list =
+        List<PigmiCustomerModel>.from(_pigmiCustomers);
+
+    if (search != null && search.trim().isNotEmpty) {
+      final String q = search.trim().toLowerCase();
+      list = list
+          .where((PigmiCustomerModel c) =>
+              c.name.toLowerCase().contains(q) ||
+              c.customerNumber.toLowerCase().contains(q) ||
+              c.pigmiAccountNumber.toLowerCase().contains(q) ||
+              c.mobile.contains(q))
+          .toList();
+    }
+
+    if (filter != null && filter.trim().isNotEmpty) {
+      final String f = filter.trim().toLowerCase();
+      if (f == 'missed_today' || f == 'due_today') {
+        list = list.where((c) => !c.collectedToday).toList();
+      } else if (f == 'collected_today') {
+        list = list.where((c) => c.collectedToday).toList();
+      } else if (f == 'completed') {
+        list = list.where((c) => c.outstandingBalance <= 0).toList();
+      }
+    }
+
+    return PigmiCustomersPageModel(customers: list, limits: dash.limits);
+  }
+
+  PigmiCustomerDetailModel pigmiCustomerDetail(int id) {
+    final PigmiDashboardModel dash = pigmiDashboard();
+    final PigmiCustomerModel customer = _pigmiCustomers.firstWhere(
+      (PigmiCustomerModel c) =>
+          c.pigmiCustomerAccountId == id || c.customerId == id,
+      orElse: () => _pigmiCustomers.isNotEmpty
+          ? _pigmiCustomers.first
+          : createPigmiCustomer(
+              name: 'Sample Customer',
+              mobile: '9847000000',
+              dailyExpectedAmount: 100,
+            ),
+    );
+
+    final List<PigmiCollectionModel> custCols = _pigmiCollections
+        .where((col) =>
+            col.pigmiCustomerAccountId == customer.pigmiCustomerAccountId ||
+            col.customerId == customer.customerId)
+        .toList();
+
+    return PigmiCustomerDetailModel(
+      customer: customer,
+      limits: dash.limits,
+      collections: custCols,
+    );
+  }
+
+  PigmiBankQrModel pigmiBankQr({double? amount, String? note}) {
+    return PigmiBankQrModel(
+      qrEnabled: true,
+      bankName: 'Federal Bank',
+      payeeName: 'Pristine Agro Co-Op Society',
+      upiId: 'pristineagro@fbl',
+      upiUri:
+          'upi://pay?pa=pristineagro@fbl&pn=PristineAgro${amount != null ? '&am=$amount' : ''}',
+      prefilledAmount: amount,
+      isConfigured: true,
+    );
+  }
+
+  PigmiCollectionModel submitPigmiCollection({
+    required int pigmiCustomerAccountId,
+    required int customerId,
+    required double amount,
+    required String utrNumber,
+    String? paymentMethod,
+    String? customerEmail,
+    bool sendEmail = true,
+    String? remarks,
+    String? transactionDate,
+    String? transactionTime,
+    bool ocrCaptureUsed = false,
+    bool ocrCorrected = false,
+  }) {
+    final int idx = _pigmiCustomers.indexWhere(
+      (c) =>
+          c.pigmiCustomerAccountId == pigmiCustomerAccountId ||
+          c.customerId == customerId,
+    );
+
+    PigmiCustomerModel customer;
+    if (idx >= 0) {
+      customer = _pigmiCustomers[idx];
+      final bool isAdvanceMode = remarks != null && remarks.toLowerCase().contains('advance');
+      if (customer.collectedToday && !isAdvanceMode) {
+        throw AppException.businessRule(
+          message: 'Daily collection for ${customer.name} has already been recorded today. Multiple collections on a single day are not permitted.',
+        );
+      }
+    } else {
+      customer = _pigmiCustomers.first;
+    }
+
+    final int colId = DateTime.now().millisecondsSinceEpoch % 100000;
+    final String colNum = 'PIG-COL-2026-${colId.toString().padLeft(4, '0')}';
+    final String recNum = 'PIG-REC-2026-${colId.toString().padLeft(4, '0')}';
+    final String method = paymentMethod ?? 'UPI';
+    final String finalUtr = method == 'CASH'
+        ? (utrNumber.isNotEmpty
+            ? utrNumber
+            : 'CSH-${DateTime.now().millisecondsSinceEpoch % 1000000}')
+        : utrNumber;
+
+    final double beforeBal = customer.outstandingBalance;
+    final double afterBal = math.max(0.0, beforeBal - amount);
+
+    final PigmiCollectionModel col = PigmiCollectionModel(
+      id: colId,
+      collectionNumber: colNum,
+      receiptNumber: recNum,
+      pigmiCustomerAccountId: customer.pigmiCustomerAccountId,
+      pigmiAccountNumber: customer.pigmiAccountNumber,
+      customerId: customer.customerId,
+      customerName: customer.name,
+      customerNumber: customer.customerNumber,
+      customerMobile: customer.mobile,
+      amount: amount,
+      status: PigmiCollectionStatus.pending,
+      collectionDate: 'Today',
+      utrNumber: finalUtr,
+      paymentMethod: method,
+      customerEmail: customerEmail ?? customer.email,
+      remarks: remarks,
+      ledgerBeforeBalance: beforeBal,
+      ledgerAfterBalance: afterBal,
+      createdAt: DateTime.now(),
+      transactionDate: transactionDate,
+      transactionTime: transactionTime,
+      ocrCaptureUsed: ocrCaptureUsed,
+      ocrCorrected: ocrCorrected,
+    );
+
+    _pigmiCollections.insert(0, col);
+
+    if (idx >= 0) {
+      final double newCollectedToday = customer.todayCollectedAmount + amount;
+      final double newPendingAmt = customer.pendingAmount + amount;
+      final int newPendingCount = customer.pendingCount + 1;
+      final double newAvailBal = math.max(0.0, customer.outstandingBalance - newPendingAmt);
+      _pigmiCustomers[idx] = PigmiCustomerModel(
+        pigmiCustomerAccountId: customer.pigmiCustomerAccountId,
+        pigmiAccountNumber: customer.pigmiAccountNumber,
+        customerId: customer.customerId,
+        customerNumber: customer.customerNumber,
+        name: customer.name,
+        mobile: customer.mobile,
+        email: customerEmail ?? customer.email,
+        address: customer.address,
+        pinCode: customer.pinCode,
+        targetAmount: customer.targetAmount,
+        totalVerifiedDeposits: customer.totalVerifiedDeposits,
+        outstandingBalance: customer.outstandingBalance,
+        pendingAmount: newPendingAmt,
+        pendingCount: newPendingCount,
+        availableCollectableBalance: newAvailBal,
+        dailyExpectedAmount: customer.dailyExpectedAmount,
+        todayCollectedAmount: newCollectedToday,
+        collectedToday: true,
+        missedToday: false,
+        daysSinceLastCollection: 0,
+        lastCollectionDate: 'Today',
+        status: customer.status,
+        branchName: customer.branchName,
+      );
+    }
+
+    return col;
+
+    return col;
+  }
+
+  PigmiCollectionsPageResult pigmiCollectionsPage({
+    PigmiCollectionStatus? status,
+    int? customerId,
+    String? paymentMethod,
+    String? search,
+    int page = 1,
+    int perPage = 20,
+  }) {
+    List<PigmiCollectionModel> list =
+        List<PigmiCollectionModel>.from(_pigmiCollections);
+
+    if (status != null) {
+      list = list.where((c) => c.status == status).toList();
+    }
+    if (paymentMethod != null && paymentMethod.trim().isNotEmpty) {
+      final String pm = paymentMethod.trim().toUpperCase();
+      list = list
+          .where((c) =>
+              c.paymentMethod.toUpperCase() == pm ||
+              (pm == 'UPI_QR' && c.paymentMethod.toUpperCase() == 'UPI'))
+          .toList();
+    }
+    if (customerId != null) {
+      list = list
+          .where((c) =>
+              c.pigmiCustomerAccountId == customerId ||
+              c.customerId == customerId)
+          .toList();
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      final String q = search.trim().toLowerCase();
+      list = list
+          .where((c) =>
+              c.customerName.toLowerCase().contains(q) ||
+              c.collectionNumber.toLowerCase().contains(q) ||
+              c.utrNumber.toLowerCase().contains(q) ||
+              c.pigmiAccountNumber.toLowerCase().contains(q))
+          .toList();
+    }
+
+    double todayAmt = 0.0;
+    double monthAmt = 0.0;
+    double cashAmt = 0.0;
+    double upiAmt = 0.0;
+
+    for (final PigmiCollectionModel col in _pigmiCollections) {
+      todayAmt += col.amount;
+      monthAmt += col.amount;
+      if (col.paymentMethod == 'CASH') {
+        cashAmt += col.amount;
+      } else {
+        upiAmt += col.amount;
+      }
+    }
+
+    return PigmiCollectionsPageResult(
+      items: _page<PigmiCollectionModel>(list, page, perPage),
+      meta: _meta(list.length, page, perPage),
+      summary: PigmiHistorySummaryModel(
+        todayAmount: todayAmt,
+        monthAmount: monthAmt,
+        cashAmount: cashAmt,
+        upiAmount: upiAmt,
+      ),
+    );
+  }
+
+  PigmiCollectionModel pigmiCollectionDetail(int id) {
+    return _pigmiCollections.firstWhere(
+      (c) => c.id == id,
+      orElse: () => _pigmiCollections.isNotEmpty
+          ? _pigmiCollections.first
+          : const PigmiCollectionModel(
+              id: 1,
+              collectionNumber: 'PIG-COL-2026-001',
+              pigmiCustomerAccountId: 1,
+              pigmiAccountNumber: 'PIG-2026-001',
+              customerId: 101,
+              customerName: 'K. V. Rajesh',
+              customerNumber: 'CUST-2026-012',
+              customerMobile: '+91 98470 12345',
+              amount: 1500.0,
+              status: PigmiCollectionStatus.pending,
+              utrNumber: 'UPI/405192837465',
+            ),
+    );
+  }
+
+  PigmiReceiptModel pigmiReceipt(int id) {
+    final PigmiCollectionModel col = pigmiCollectionDetail(id);
+    final int wholeAmt = col.amount.round();
+    final PigmiCustomerModel cust = _pigmiCustomers.firstWhere(
+      (c) =>
+          c.pigmiCustomerAccountId == col.pigmiCustomerAccountId ||
+          c.customerId == col.customerId,
+      orElse: () => _pigmiCustomers.first,
+    );
+    final double beforeBal =
+        col.ledgerBeforeBalance ?? cust.outstandingBalance;
+    final double afterBal = col.ledgerAfterBalance ??
+        math.max(0.0, beforeBal - col.amount);
+
+    return PigmiReceiptModel(
+      receiptNumber: col.receiptNumber ??
+          'PIG-REC-2026-${col.id.toString().padLeft(3, '0')}',
+      collectionNumber: col.collectionNumber,
+      pigmiAccountNumber: col.pigmiAccountNumber,
+      customerName: col.customerName,
+      customerNumber: col.customerNumber,
+      customerMobile: col.customerMobile,
+      customerEmail: col.customerEmail ?? cust.email ?? 'customer@gmail.com',
+      amount: col.amount,
+      amountInWords: 'Rupees $wholeAmt Only',
+      utrNumber: col.utrNumber,
+      agentName: sessionAgent?.name ?? 'Arun Menon',
+      agentCode: sessionAgent?.agentCode ?? 'AG-2026-004',
+      collectionDate: col.collectionDate ?? 'Today',
+      paymentMethod: col.paymentMethod,
+      ledgerBeforeBalance: beforeBal,
+      ledgerAfterBalance: afterBal,
+      verifiedBy: 'Branch Manager',
+      status: col.status,
+    );
+  }
+
+  // ── Deposit Scheme Management ──────────────────────────────────────────
+
+  List<AuthorizedSchemeModel> pigmiAuthorizedSchemes() {
+    return List<AuthorizedSchemeModel>.unmodifiable(_authorizedSchemes);
+  }
+
+  List<DepositAccountSummaryModel> pigmiAuthorizedDeposits({
+    int? schemeId,
+    String? search,
+    String? dueStatus,
+  }) {
+    List<DepositAccountSummaryModel> list =
+        List<DepositAccountSummaryModel>.from(_authorizedDeposits);
+
+    if (schemeId != null && schemeId > 0) {
+      list = list.where((d) => d.schemeId == schemeId).toList();
+    }
+
+    if (search != null && search.trim().isNotEmpty) {
+      final String q = search.trim().toLowerCase();
+      list = list.where((d) {
+        return d.customerName.toLowerCase().contains(q) ||
+            d.customerMobile.contains(q) ||
+            d.customerNumber.toLowerCase().contains(q) ||
+            d.depositNumber.toLowerCase().contains(q) ||
+            d.schemeName.toLowerCase().contains(q);
+      }).toList();
+    }
+
+    if (dueStatus != null && dueStatus.trim().isNotEmpty) {
+      final String st = dueStatus.trim().toLowerCase();
+      if (st == 'due_today') {
+        list = list.where((d) => d.isDueToday || d.overdueAmount > 0).toList();
+      } else if (st == 'overdue') {
+        list = list.where((d) => d.overdueAmount > 0).toList();
+      } else if (st == 'upcoming') {
+        list = list.where((d) => !d.isDueToday && d.overdueAmount <= 0).toList();
+      }
+    }
+
+    return list;
+  }
+
+  DepositDetailModel pigmiDepositDetail(int depositId) {
+    final DepositAccountSummaryModel summary = _authorizedDeposits.firstWhere(
+      (d) => d.depositId == depositId,
+      orElse: () => _authorizedDeposits.isNotEmpty
+          ? _authorizedDeposits.first
+          : const DepositAccountSummaryModel(
+              depositId: 1001,
+              depositNumber: 'DEP-2026-001',
+              status: 'ACTIVE',
+              customerId: 101,
+              customerName: 'K. V. Rajesh',
+              customerNumber: 'CUST-2026-012',
+              customerMobile: '+91 98470 12345',
+              schemeId: 1,
+              schemeName: 'Recurring Deposit Scheme (RD-PLUS)',
+              schemeType: 'RECURRING_DEPOSIT',
+              frequency: 'MONTHLY',
+              depositAmount: 24000.0,
+              installmentAmount: 2000.0,
+              outstandingBalance: 16000.0,
+            ),
+    );
+
+    final List<DepositCollectionSubmissionModel> subs = _depositSubmissions
+        .where((s) => s.depositId == summary.depositId)
+        .toList();
+
+    return DepositDetailModel(
+      summary: summary,
+      customerEmail: 'customer@gmail.com',
+      schemeCode: 'RD-PLUS',
+      calculationType: 'SIMPLE',
+      tenure: 12,
+      tenureUnit: 'MONTHS',
+      interestRate: 7.5,
+      startDate: '01 Jan 2026',
+      submissions: subs,
+    );
+  }
+
+  DepositCollectionSubmissionModel submitPigmiDepositCollection({
+    required int depositId,
+    required double amount,
+    required String paymentMethod,
+    String? utrNumber,
+    String collectionMode = 'CURRENT',
+    int installmentCount = 1,
+    String? remarks,
+    String? idempotencyKey,
+    String? transactionDate,
+    String? transactionTime,
+    bool ocrCaptureUsed = false,
+    bool ocrCorrected = false,
+  }) {
+    final int idx =
+        _authorizedDeposits.indexWhere((d) => d.depositId == depositId);
+    final DepositAccountSummaryModel summary = idx != -1
+        ? _authorizedDeposits[idx]
+        : _authorizedDeposits.first;
+
+    final int id = _nextDepositCollectionId++;
+    final String colNo = 'DEP-COL-2026-${id.toString().padLeft(3, '0')}';
+    final String recNo = 'DEP-REC-2026-${id.toString().padLeft(3, '0')}';
+
+    final DepositCollectionSubmissionModel created =
+        DepositCollectionSubmissionModel(
+      id: id,
+      collectionNumber: colNo,
+      receiptNumber: recNo,
+      depositId: summary.depositId,
+      depositNumber: summary.depositNumber,
+      schemeName: summary.schemeName,
+      customerName: summary.customerName,
+      customerNumber: summary.customerNumber,
+      amount: amount,
+      collectionDate: 'Today',
+      paymentMethod: paymentMethod,
+      utrNumber: utrNumber ?? '',
+      collectionMode: collectionMode,
+      status: PigmiCollectionStatus.pending,
+      remarks: remarks,
+      transactionDate: transactionDate,
+      transactionTime: transactionTime,
+      ocrCaptureUsed: ocrCaptureUsed,
+      ocrCorrected: ocrCorrected,
+    );
+
+    _depositSubmissions.insert(0, created);
+
+    if (idx != -1) {
+      final double newPaid = summary.totalPaidAmount + amount;
+      final double newOut = (summary.outstandingBalance - amount)
+          .clamp(0.0, summary.depositAmount);
+      final int newOverdueCount =
+          math.max(0, summary.overdueInstallmentsCount - installmentCount);
+      final double newOverdueAmount =
+          math.max(0.0, summary.overdueAmount - amount);
+      final double newNextDue = newOverdueAmount > 0 ? newOverdueAmount : 0.0;
+      final bool newIsDueToday = newOverdueAmount > 0;
+      final bool newAllows =
+          newOut > 0 && (summary.isOneTime || newOverdueAmount > 0);
+
+      _authorizedDeposits[idx] = DepositAccountSummaryModel(
+        depositId: summary.depositId,
+        depositNumber: summary.depositNumber,
+        status: summary.status,
+        customerId: summary.customerId,
+        customerName: summary.customerName,
+        customerNumber: summary.customerNumber,
+        customerMobile: summary.customerMobile,
+        schemeId: summary.schemeId,
+        schemeName: summary.schemeName,
+        schemeType: summary.schemeType,
+        frequency: summary.frequency,
+        depositAmount: summary.depositAmount,
+        installmentAmount: summary.installmentAmount,
+        nextDueDate: summary.nextDueDate,
+        nextDueAmount: newNextDue,
+        isDueToday: newIsDueToday,
+        paidInstallmentsCount:
+            summary.paidInstallmentsCount + installmentCount,
+        pendingInstallmentsCount: (summary.pendingInstallmentsCount -
+                installmentCount)
+            .clamp(0, summary.totalInstallmentsCount),
+        overdueInstallmentsCount: newOverdueCount,
+        totalInstallmentsCount: summary.totalInstallmentsCount,
+        totalPaidAmount: newPaid,
+        overdueAmount: newOverdueAmount,
+        outstandingBalance: newOut,
+        isOneTime: summary.isOneTime,
+        allowsCollection: newAllows,
+      );
+    }
+
+    return created;
+  }
+
+  List<DepositCollectionSubmissionModel> pigmiDepositCollectionHistory({
+    String? status,
+    String? search,
+    int? schemeId,
+  }) {
+    List<DepositCollectionSubmissionModel> list =
+        List<DepositCollectionSubmissionModel>.from(_depositSubmissions);
+    if (status != null && status.isNotEmpty) {
+      list = list.where((s) => s.status.apiValue == status).toList();
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      final String q = search.trim().toLowerCase();
+      list = list
+          .where((s) =>
+              s.customerName.toLowerCase().contains(q) ||
+              s.depositNumber.toLowerCase().contains(q) ||
+              s.collectionNumber.toLowerCase().contains(q))
+          .toList();
+    }
+    return list;
+  }
+
+  PigmiReceiptModel pigmiDepositReceipt(int id) {
+    final DepositCollectionSubmissionModel sub =
+        _depositSubmissions.firstWhere(
+      (s) => s.id == id,
+      orElse: () => _depositSubmissions.isNotEmpty
+          ? _depositSubmissions.first
+          : DepositCollectionSubmissionModel(
+              id: id,
+              collectionNumber: 'DEP-COL-2026-101',
+              receiptNumber: 'DEP-REC-2026-101',
+              depositId: 1001,
+              depositNumber: 'DEP-2026-001',
+              schemeName: 'Recurring Deposit Scheme',
+              customerName: 'K. V. Rajesh',
+              customerNumber: 'CUST-2026-012',
+              amount: 2000.0,
+              status: PigmiCollectionStatus.pending,
+            ),
+    );
+
+    final DepositAccountSummaryModel dep = _authorizedDeposits.firstWhere(
+      (d) => d.depositId == sub.depositId,
+      orElse: () => _authorizedDeposits.first,
+    );
+
+    final double beforeBal = dep.outstandingBalance + sub.amount;
+    final double afterBal = dep.outstandingBalance;
+
+    return PigmiReceiptModel(
+      receiptNumber: sub.receiptNumber ?? 'DEP-REC-2026-${sub.id}',
+      collectionNumber: sub.collectionNumber,
+      pigmiAccountNumber: sub.depositNumber,
+      customerName: sub.customerName,
+      customerNumber: sub.customerNumber,
+      customerMobile: dep.customerMobile,
+      agentName: sessionAgent?.name ?? 'Arun Menon',
+      agentCode: sessionAgent?.agentCode ?? 'AG-2026-004',
+      amount: sub.amount,
+      amountInWords: 'Rupees ${sub.amount.round()} Only',
+      collectionDate: sub.collectionDate ?? 'Today',
+      paymentMethod: sub.paymentMethod,
+      utrNumber: sub.utrNumber,
+      ledgerBeforeBalance: beforeBal,
+      ledgerAfterBalance: afterBal,
+      status: sub.status,
+    );
+  }
+}
+
+class _ShareTxRecord {
+  const _ShareTxRecord({
+    required this.ownerAgentId,
+    this.customerId,
+    this.idempotencyKey,
+    required this.tx,
+  });
+
+  final int ownerAgentId;
+  final int? customerId;
+  final String? idempotencyKey;
+  final ShareTransactionModel tx;
 }
 
 /// Rank scores of one evaluation period (see `MockAgentDatabase._scoreFor`).

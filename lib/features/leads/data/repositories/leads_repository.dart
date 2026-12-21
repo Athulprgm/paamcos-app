@@ -16,17 +16,16 @@ class LeadsRepository {
   final Dio dio;
   final Ref ref;
 
-  AgentUser? get _currentAgent => ref.read(authNotifierProvider).valueOrNull;
+  AgentUser get _currentAgent =>
+      ref.read(authNotifierProvider).valueOrNull ??
+      MockAgentDatabase.instance.sessionAgent ??
+      MockAgentDatabase.instance.primaryDemoAgent;
 
   Future<LeadPageResult> fetchLeads(LeadFilterParams params) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
-      final AgentUser? agent = _currentAgent;
-      if (agent == null) {
-        throw Exception('Agent session not available');
-      }
       return MockAgentDatabase.instance.leadsPage(
-        agent: agent,
+        agent: _currentAgent,
         status: params.status,
         search: params.search,
         followUp: params.followUp,
@@ -50,7 +49,7 @@ class LeadsRepository {
   }
 
   Future<LeadModel> fetchLead(int id) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       final LeadModel? lead = MockAgentDatabase.instance.lead(id);
       if (lead == null) throw Exception('Lead #$id not found');
@@ -61,7 +60,8 @@ class LeadsRepository {
       final Response<dynamic> response =
           await dio.get<dynamic>(ApiEndpoints.leadById(id));
       final dynamic data = response.data;
-      final dynamic payload = data is Map ? (data['data'] ?? data) : data;
+      final dynamic payload =
+          (data is Map && data['data'] is Map) ? data['data'] : data;
       return LeadModel.fromJson(Map<String, dynamic>.from(payload as Map));
     } catch (e) {
       throw ApiErrorMapper.fromObject(e);
@@ -69,11 +69,9 @@ class LeadsRepository {
   }
 
   Future<LeadModel> createLead(LeadFormInput input) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      final AgentUser? agent = _currentAgent;
-      if (agent == null) throw Exception('Agent session not available');
-      return MockAgentDatabase.instance.createLead(agent, input);
+      return MockAgentDatabase.instance.createLead(_currentAgent, input);
     }
 
     try {
@@ -82,7 +80,8 @@ class LeadsRepository {
         data: input.toJson(),
       );
       final dynamic data = response.data;
-      final dynamic payload = data is Map ? (data['data'] ?? data) : data;
+      final dynamic payload =
+          (data is Map && data['data'] is Map) ? data['data'] : data;
       return LeadModel.fromJson(Map<String, dynamic>.from(payload as Map));
     } catch (e) {
       throw ApiErrorMapper.fromObject(e);
@@ -90,7 +89,7 @@ class LeadsRepository {
   }
 
   Future<LeadModel> updateLead(int id, LeadFormInput input) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       return MockAgentDatabase.instance.updateLead(id, input);
     }
@@ -101,7 +100,8 @@ class LeadsRepository {
         data: input.toJson(),
       );
       final dynamic data = response.data;
-      final dynamic payload = data is Map ? (data['data'] ?? data) : data;
+      final dynamic payload =
+          (data is Map && data['data'] is Map) ? data['data'] : data;
       return LeadModel.fromJson(Map<String, dynamic>.from(payload as Map));
     } catch (e) {
       throw ApiErrorMapper.fromObject(e);
@@ -109,7 +109,7 @@ class LeadsRepository {
   }
 
   Future<LeadModel> quickStatus(int id, LeadStatus status, {DateTime? followUpDate, String? note}) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
       return MockAgentDatabase.instance.quickStatus(
         id,
@@ -125,11 +125,15 @@ class LeadsRepository {
         data: <String, dynamic>{
           'status': status.apiValue,
           if (followUpDate != null) 'follow_up_date': followUpDate.toIso8601String(),
-          if (note != null && note.isNotEmpty) 'note': note,
+          if (note != null && note.isNotEmpty) ...<String, dynamic>{
+            'notes': note,
+            'note': note,
+          },
         },
       );
       final dynamic data = response.data;
-      final dynamic payload = data is Map ? (data['data'] ?? data) : data;
+      final dynamic payload =
+          (data is Map && data['data'] is Map) ? data['data'] : data;
       return LeadModel.fromJson(Map<String, dynamic>.from(payload as Map));
     } catch (e) {
       throw ApiErrorMapper.fromObject(e);
@@ -137,7 +141,7 @@ class LeadsRepository {
   }
 
   Future<void> deleteLead(int id) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
       MockAgentDatabase.instance.deleteLead(id);
       return;

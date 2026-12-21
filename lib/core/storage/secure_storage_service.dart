@@ -1,14 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Keys persisted in [FlutterSecureStorage].
 class SecureStorageService {
   SecureStorageService([FlutterSecureStorage? storage])
-      : _storage = storage ?? const FlutterSecureStorage();
+      : _storage = storage ??
+            const FlutterSecureStorage(
+              aOptions: AndroidOptions(encryptedSharedPreferences: true),
+            );
 
   static const String tokenKey = 'multicred_agent_token';
   static const String cachedUserKey = 'multicred_agent_cached_user';
   static const String themeModeKey = 'pristine_agent_theme_mode';
+  static const String languageKey = 'pristine_agent_language';
+  static const String getStartedCompletedKey =
+      'pristine_agent_get_started_completed';
 
   final FlutterSecureStorage _storage;
 
@@ -28,6 +36,42 @@ class SecureStorageService {
     }
   }
 
+  Future<String?> readLanguage() async {
+    try {
+      return await _storage.read(key: languageKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> writeLanguage(String code) async {
+    try {
+      await _storage.write(key: languageKey, value: code);
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  Future<bool> readGetStartedCompleted() async {
+    try {
+      final String? value = await _storage.read(key: getStartedCompletedKey);
+      return value == 'true';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> writeGetStartedCompleted(bool completed) async {
+    try {
+      await _storage.write(
+        key: getStartedCompletedKey,
+        value: completed ? 'true' : 'false',
+      );
+    } catch (_) {
+      // ignore
+    }
+  }
+
   Future<String?> readToken() async {
     try {
       return await _storage.read(key: tokenKey);
@@ -40,7 +84,7 @@ class SecureStorageService {
     try {
       await _storage.write(key: tokenKey, value: token);
     } catch (_) {
-      // Secure storage unavailable (e.g. tests) - ignore.
+      // ignore
     }
   }
 
@@ -77,7 +121,14 @@ class SecureStorageService {
   }
 
   Future<void> clearAll() async {
-    await Future.wait(<Future<void>>[deleteToken(), deleteCachedUser()]);
+    try {
+      await Future.wait(<Future<void>>[
+        deleteToken(),
+        deleteCachedUser(),
+      ]);
+    } catch (_) {
+      // ignore
+    }
   }
 }
 
@@ -95,6 +146,7 @@ class AuthTokenStore {
 
   String? get token => _token;
   bool get hasToken => _token != null && _token!.isNotEmpty;
+  bool get isMockToken => _token != null && _token!.startsWith('mock-token-');
 
   /// Idempotent hydration from disk (awaited before the first request).
   Future<void> load() async {

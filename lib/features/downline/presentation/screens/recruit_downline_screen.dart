@@ -5,13 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:multicred_agent/core/router/route_names.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
-import 'package:multicred_agent/core/theme/app_typography.dart';
 import 'package:multicred_agent/core/theme/theme_context.dart';
-import 'package:multicred_agent/core/utils/date_period_utils.dart';
 import 'package:multicred_agent/core/utils/image_upload_helper.dart';
 import 'package:multicred_agent/core/utils/nav_extensions.dart';
+import 'package:multicred_agent/core/utils/responsive_layout.dart';
+import 'package:multicred_agent/features/auth/data/models/agent_user_model.dart';
+import 'package:multicred_agent/features/auth/providers/auth_notifier.dart';
 import 'package:multicred_agent/features/downline/data/models/recruit_agent_request.dart';
-import 'package:multicred_agent/features/downline/data/repositories/downline_repository.dart';
 import 'package:multicred_agent/features/downline/providers/downline_provider.dart';
 import 'package:multicred_agent/features/lookups/data/models/agent_rank_model.dart';
 import 'package:multicred_agent/features/lookups/data/models/branch_model.dart';
@@ -38,11 +38,10 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
 
   int? _selectedRankId;
   int? _selectedBranchId;
-  DateTime _joiningDate = DateTime.now();
-  bool _sendWelcomeEmail = true;
+  final DateTime _joiningDate = DateTime.now();
+  final bool _sendWelcomeEmail = true;
   XFile? _profileImage;
   bool _isLoading = false;
-  bool _isSuggestingId = false;
 
   @override
   void initState() {
@@ -68,22 +67,6 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
     super.dispose();
   }
 
-  Future<void> _suggestIdIfNeeded() async {
-    final String name = _nameController.text.trim();
-    if (name.isNotEmpty && _agentIdController.text.isEmpty) {
-      try {
-        final String id = await ref
-            .read(downlineRepositoryProvider)
-            .suggestAgentId(name: name, joiningDate: _joiningDate);
-        if (mounted && _agentIdController.text.isEmpty) {
-          setState(() {
-            _agentIdController.text = id;
-          });
-        }
-      } catch (_) {}
-    }
-  }
-
   Future<void> _pickPhoto() async {
     try {
       final XFile? file = await ImageUploadHelper.pickValidatedSquareImage();
@@ -99,74 +82,121 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
     }
   }
 
+  Future<void> _submit() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _isLoading = true);
+
+    try {
+      final AgentUser? currentAgent = ref.read(authNotifierProvider).valueOrNull;
+
+      final req = RecruitAgentRequest(
+        agentId: _agentIdController.text.trim().isNotEmpty
+            ? _agentIdController.text.trim()
+            : 'AG-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',
+        name: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        phone: _phoneController.text.trim(),
+        password: _passwordController.text,
+        rankId: _selectedRankId ?? 1,
+        branchId: _selectedBranchId ?? currentAgent?.branch?.id ?? 1,
+        place: _placeController.text.trim().isEmpty
+            ? null
+            : _placeController.text.trim(),
+        address: _addressController.text.trim().isEmpty
+            ? null
+            : _addressController.text.trim(),
+        joiningDate: _joiningDate,
+        profileImagePath: _profileImage?.path,
+        sendWelcomeEmail: _sendWelcomeEmail,
+      );
+
+      await ref.read(recruitMutationNotifierProvider.notifier).recruit(req);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Agent recruited successfully!'),
+          backgroundColor: AppColors.ink,
+        ),
+      );
+      context.safePop(RouteNames.downline);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed: $e'),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final List<AgentRankSummary> assignableRanks =
-        ref.watch(assignableRanksProvider);
+    final List<AgentRankSummary> ranks = ref.watch(assignableRanksProvider);
     final List<BranchSummary> branches = ref.watch(branchesProvider);
 
     return Scaffold(
-      backgroundColor: context.scaffoldBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: context.cardBg,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: Icon(Icons.arrow_back_rounded, color: context.textPrimary),
           onPressed: () => context.safePop(RouteNames.downline),
         ),
         title: Text(
-          'Recruit Agent',
-          style: AppTypography.titleLarge.copyWith(
+          'Recruit Downline Agent',
+          style: TextStyle(
+            fontFamily: 'Space Grotesk',
             color: context.textPrimary,
             fontWeight: FontWeight.w700,
+            fontSize: 17,
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Form(
+      body: ResponsiveLayout.constrainWidth(
+        context,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              // Profile Photo upload section
+              // Profile Photo Picker
               Center(
-                child: Stack(
+                child: Column(
                   children: <Widget>[
-                    CircleAvatar(
-                      radius: 46,
-                      backgroundColor:
-                          context.primaryColor.withValues(alpha: 0.15),
-                      backgroundImage: _profileImage != null
-                          ? FileImage(File(_profileImage!.path))
-                          : null,
-                      child: _profileImage == null
-                          ? Icon(
-                              Icons.person_add_rounded,
-                              size: 44,
-                              color: context.primaryColor,
-                            )
-                          : null,
-                    ),
-                    Positioned(
-                      bottom: 0,
-                      right: 0,
-                      child: InkWell(
-                        onTap: _pickPhoto,
-                        borderRadius: BorderRadius.circular(20),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: context.primaryColor,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: context.cardBg, width: 2),
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt_rounded,
-                            size: 16,
-                            color: AppColors.onPrimary,
-                          ),
+                    GestureDetector(
+                      onTap: _pickPhoto,
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          color: context.cardBg,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: context.cardBorderColor, width: 1.5),
                         ),
+                        clipBehavior: Clip.antiAlias,
+                        child: _profileImage != null
+                            ? Image.file(
+                                File(_profileImage!.path),
+                                fit: BoxFit.cover,
+                              )
+                            : const Icon(Icons.add_a_photo_outlined,
+                                color: AppColors.ink, size: 24),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Profile Photo (optional)',
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        color: AppColors.muted,
+                        fontSize: 12,
                       ),
                     ),
                   ],
@@ -174,284 +204,132 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
               ),
               const SizedBox(height: 20),
 
-              // Full Name
               _buildField(
                 controller: _nameController,
                 label: 'Full Name *',
-                hint: 'e.g. Anand Sharma',
+                hint: 'e.g. Anil Kumar',
                 icon: Icons.person_outline_rounded,
-                validator: (String? val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Full name is required';
-                  }
-                  if (val.trim().length < 2) {
-                    return 'Name must be at least 2 characters';
-                  }
-                  return null;
-                },
-                onChanged: (_) => _suggestIdIfNeeded(),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? 'Name is required'
+                    : null,
               ),
               const SizedBox(height: 14),
 
-              // Agent ID
-              _buildField(
-                controller: _agentIdController,
-                label: 'Agent ID / Code *',
-                hint: 'e.g. MC-261101',
-                icon: Icons.badge_outlined,
-                suffix: _isSuggestingId
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      )
-                    : IconButton(
-                        icon: Icon(Icons.auto_fix_high_rounded,
-                            color: context.primaryColor, size: 20),
-                        tooltip: 'Generate ID Suggestion',
-                        onPressed: () async {
-                          setState(() => _isSuggestingId = true);
-                          try {
-                            final String name = _nameController.text.trim();
-                            final String id = await ref
-                                .read(downlineRepositoryProvider)
-                                .suggestAgentId(
-                                  name: name.isEmpty ? 'Agent' : name,
-                                  joiningDate: _joiningDate,
-                                );
-                            if (mounted) {
-                              setState(() => _agentIdController.text = id);
-                            }
-                          } finally {
-                            if (mounted) setState(() => _isSuggestingId = false);
-                          }
-                        },
-                      ),
-                validator: (String? val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Agent ID is required';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 14),
-
-              // Phone
-              _buildField(
-                controller: _phoneController,
-                label: 'Mobile Phone *',
-                hint: '10-digit mobile number',
-                icon: Icons.phone_outlined,
-                keyboardType: TextInputType.phone,
-                validator: (String? val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Phone number is required';
-                  }
-                  final String digits = val.replaceAll(RegExp(r'\D'), '');
-                  if (digits.length < 10) {
-                    return 'Enter a valid 10-digit phone number';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 14),
-
-              // Email
               _buildField(
                 controller: _emailController,
                 label: 'Email Address *',
                 hint: 'agent@example.com',
                 icon: Icons.email_outlined,
                 keyboardType: TextInputType.emailAddress,
-                validator: (String? val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Email address is required';
-                  }
-                  final String v = val.trim();
-                  if (!v.contains('@') || !v.contains('.')) {
-                    return 'Enter a valid email address';
-                  }
-                  return null;
-                },
+                validator: (v) => (v == null || !v.contains('@'))
+                    ? 'Valid email is required'
+                    : null,
               ),
               const SizedBox(height: 14),
 
-              // Password
+              _buildField(
+                controller: _phoneController,
+                label: 'Phone Number *',
+                hint: '10-digit mobile number',
+                icon: Icons.phone_outlined,
+                keyboardType: TextInputType.phone,
+                validator: (v) => (v == null || v.trim().length < 10)
+                    ? 'Valid phone number is required'
+                    : null,
+              ),
+              const SizedBox(height: 14),
+
               _buildField(
                 controller: _passwordController,
-                label: 'Login Password (optional, min 6 chars)',
-                hint: 'Leave blank to generate temporary password',
+                label: 'Initial Password *',
+                hint: 'At least 8 characters',
                 icon: Icons.lock_outline_rounded,
-                obscureText: true,
-                validator: (String? val) {
-                  if (val != null && val.isNotEmpty && val.length < 6) {
-                    return 'Password must be at least 6 characters';
-                  }
-                  return null;
-                },
+                validator: (v) => (v == null || v.length < 8)
+                    ? 'Password must be at least 8 characters'
+                    : null,
               ),
               const SizedBox(height: 14),
 
-              // Rank dropdown
               _buildDropdown<int>(
-                label: 'Assigned Rank *',
+                label: 'Agent Rank',
                 value: _selectedRankId,
-                items: assignableRanks
-                    .map((AgentRankSummary r) => DropdownMenuItem<int>(
+                items: ranks
+                    .map((r) => DropdownMenuItem<int>(
                           value: r.id,
-                          child: Text('${r.name} (L${r.level})'),
+                          child: Text(r.name),
                         ))
                     .toList(),
-                onChanged: (int? val) => setState(() => _selectedRankId = val),
-                validator: (int? val) {
-                  if (val == null) return 'Please select an agent rank';
-                  return null;
-                },
+                onChanged: (val) => setState(() => _selectedRankId = val),
               ),
               const SizedBox(height: 14),
 
-              // Branch dropdown
               _buildDropdown<int>(
-                label: 'Branch (Leave blank for Free Field)',
+                label: 'Branch',
                 value: _selectedBranchId,
                 items: branches
-                    .map((BranchSummary b) => DropdownMenuItem<int>(
+                    .map((b) => DropdownMenuItem<int>(
                           value: b.id,
                           child: Text(b.name),
                         ))
                     .toList(),
-                onChanged: (int? val) =>
-                    setState(() => _selectedBranchId = val),
+                onChanged: (val) => setState(() => _selectedBranchId = val),
               ),
               const SizedBox(height: 14),
 
-              // Joining Date
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'Joining Date',
-                    style: TextStyle(
-                      color: context.textSecondary,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  InkWell(
-                    onTap: () async {
-                      final DateTime now = DateTime.now();
-                      final DateTime? picked = await showDatePicker(
-                        context: context,
-                        initialDate: _joiningDate,
-                        firstDate: now.subtract(const Duration(days: 365)),
-                        lastDate: now.add(const Duration(days: 30)),
-                      );
-                      if (picked != null) {
-                        setState(() => _joiningDate = picked);
-                      }
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 14),
-                      decoration: BoxDecoration(
-                        color: context.cardBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: context.cardBorderColor),
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          Icon(Icons.calendar_today_rounded,
-                              size: 18, color: context.primaryColor),
-                          const SizedBox(width: 10),
-                          Text(
-                            DatePeriodUtils.formatDate(_joiningDate),
-                            style: TextStyle(
-                              color: context.textPrimary,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              // Place
               _buildField(
                 controller: _placeController,
-                label: 'City / Town / Place (optional)',
-                hint: 'e.g. Mysore',
-                icon: Icons.location_city_rounded,
+                label: 'Place / City (optional)',
+                hint: 'e.g. Bengaluru',
+                icon: Icons.location_city_outlined,
               ),
               const SizedBox(height: 14),
 
-              // Address
               _buildField(
                 controller: _addressController,
-                label: 'Full Address (optional)',
-                hint: 'Street, door no...',
+                label: 'Address (optional)',
+                hint: 'Full residential address',
                 icon: Icons.home_outlined,
                 maxLines: 2,
               ),
-              const SizedBox(height: 14),
-
-              // Send Welcome Email checkbox
-              CheckboxListTile(
-                value: _sendWelcomeEmail,
-                contentPadding: EdgeInsets.zero,
-                activeColor: context.primaryColor,
-                checkColor: AppColors.onPrimary,
-                title: Text(
-                  'Send welcome email with login credentials',
-                  style: TextStyle(
-                    color: context.textPrimary,
-                    fontSize: 13,
-                  ),
-                ),
-                onChanged: (bool? val) {
-                  setState(() => _sendWelcomeEmail = val ?? true);
-                },
-              ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
               // Submit Button
-              ElevatedButton(
-                onPressed: _isLoading ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: context.primaryColor,
-                  foregroundColor: AppColors.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+              SizedBox(
+                height: 56,
+                child: ElevatedButton(
+                  onPressed: _isLoading ? null : _submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.accentLime,
+                    foregroundColor: AppColors.ink,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18), // 18 buttons
+                    ),
                   ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.ink,
+                          ),
+                        )
+                      : const Text(
+                          'Recruit Agent',
+                          style: TextStyle(
+                            fontFamily: 'Space Grotesk',
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            color: AppColors.ink,
+                          ),
+                        ),
                 ),
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.onPrimary,
-                        ),
-                      )
-                    : const Text(
-                        'Onboard Downline Agent',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
               ),
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -462,11 +340,8 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
     required String hint,
     IconData? icon,
     TextInputType keyboardType = TextInputType.text,
-    bool obscureText = false,
     int maxLines = 1,
-    Widget? suffix,
     String? Function(String?)? validator,
-    ValueChanged<String>? onChanged,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -474,42 +349,49 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
         Text(
           label,
           style: TextStyle(
-            color: context.textSecondary,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
+            fontFamily: 'Inter',
+            color: context.textMuted,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
           ),
         ),
         const SizedBox(height: 6),
         TextFormField(
           controller: controller,
           keyboardType: keyboardType,
-          obscureText: obscureText,
           maxLines: maxLines,
           validator: validator,
-          onChanged: onChanged,
-          style: TextStyle(color: context.textPrimary, fontSize: 14),
+          style: TextStyle(
+            fontFamily: 'Inter',
+            color: context.textPrimary,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: TextStyle(color: context.textMuted, fontSize: 14),
+            hintStyle: TextStyle(
+              fontFamily: 'Inter',
+              color: context.textMuted,
+              fontSize: 13,
+            ),
             prefixIcon: icon != null
-                ? Icon(icon, color: context.textSecondary, size: 18)
+                ? Icon(icon, color: context.textPrimary, size: 18)
                 : null,
-            suffixIcon: suffix,
             filled: true,
             fillColor: context.cardBg,
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(18),
               borderSide: BorderSide(color: context.cardBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(18),
               borderSide: BorderSide(color: context.cardBorderColor),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: context.primaryColor),
+              borderRadius: BorderRadius.circular(18),
+              borderSide: BorderSide(color: context.isDark ? AppColors.accentLime : AppColors.ink, width: 1.5),
             ),
           ),
         ),
@@ -522,7 +404,6 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
     required T? value,
     required List<DropdownMenuItem<T>> items,
     required ValueChanged<T?> onChanged,
-    String? Function(T?)? validator,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -530,9 +411,10 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
         Text(
           label,
           style: TextStyle(
-            color: context.textSecondary,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
+            fontFamily: 'Inter',
+            color: context.textMuted,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
           ),
         ),
         const SizedBox(height: 6),
@@ -540,78 +422,33 @@ class _RecruitDownlineScreenState extends ConsumerState<RecruitDownlineScreen> {
           initialValue: value,
           items: items,
           onChanged: onChanged,
-          validator: validator,
           dropdownColor: context.cardBg,
-          style: TextStyle(color: context.textPrimary, fontSize: 14),
+          style: TextStyle(
+            fontFamily: 'Inter',
+            color: context.textPrimary,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+          ),
           decoration: InputDecoration(
             filled: true,
             fillColor: context.cardBg,
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(18),
               borderSide: BorderSide(color: context.cardBorderColor),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(18),
               borderSide: BorderSide(color: context.cardBorderColor),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: context.primaryColor),
+              borderRadius: BorderRadius.circular(18),
+              borderSide: BorderSide(color: context.isDark ? AppColors.accentLime : AppColors.ink, width: 1.5),
             ),
           ),
         ),
       ],
     );
-  }
-
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _isLoading = true);
-
-    final RecruitAgentRequest request = RecruitAgentRequest(
-      name: _nameController.text.trim(),
-      agentId: _agentIdController.text.trim(),
-      email: _emailController.text.trim(),
-      phone: _phoneController.text.trim(),
-      password: _passwordController.text.trim().isNotEmpty
-          ? _passwordController.text.trim()
-          : null,
-      rankId: _selectedRankId!,
-      branchId: _selectedBranchId,
-      joiningDate: _joiningDate,
-      place: _placeController.text.trim().isNotEmpty
-          ? _placeController.text.trim()
-          : null,
-      address: _addressController.text.trim().isNotEmpty
-          ? _addressController.text.trim()
-          : null,
-      profileImagePath: _profileImage?.path,
-      sendWelcomeEmail: _sendWelcomeEmail,
-    );
-
-    try {
-      await ref
-          .read(recruitMutationNotifierProvider.notifier)
-          .recruit(request);
-      if (mounted) {
-        context.safePop(RouteNames.downline);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Agent onboarded successfully! Status: PENDING'),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Onboarding failed: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
   }
 }

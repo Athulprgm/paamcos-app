@@ -18,31 +18,50 @@ extension ThemeContextExtension on BuildContext {
 
   /// Elevated surface (e.g., input fill, secondary cards, sheets).
   Color get surfaceElevatedColor =>
-      isDark ? const Color(0xFF16221C) : AppColors.surfaceElevated;
+      isDark ? const Color(0xFF104925) : AppColors.surfaceElevated;
 
   /// Subtle card structural border.
   Color get cardBorderColor =>
-      isDark ? const Color(0xFF1E2E25) : AppColors.cardBorder;
+      isDark ? const Color(0xFF14522B) : AppColors.cardBorder;
 
-  /// Accent green card border.
+  /// Accent card border.
   Color get cardBorderGreenColor =>
-      isDark ? const Color(0x4D16A34A) : AppColors.cardBorderGreen;
+      isDark ? const Color(0x66D4AF37) : AppColors.cardBorderGreen;
+
+  /// Champagne Gold accent (#D4AF37).
+  Color get limeAccent => AppColors.limeAccent;
+
+  /// Midnight Slate dark card color (#121A24).
+  Color get midnightCard => AppColors.midnightCard;
 
   /// Primary high-contrast text color.
   Color get textPrimary => isDark ? Colors.white : AppColors.textPrimary;
 
   /// Secondary muted text color.
   Color get textSecondary =>
-      isDark ? const Color(0xFFA0B5AA) : AppColors.textSecondary;
+      isDark ? const Color(0xFFA7C4B1) : AppColors.textSecondary;
 
   /// Tertiary placeholder / hint text color.
-  Color get textMuted => isDark ? const Color(0xFF6B8074) : AppColors.textMuted;
+  Color get textMuted => isDark ? const Color(0xFF66826F) : AppColors.textMuted;
 
   /// Brand primary green.
   Color get primaryColor => isDark ? AppColors.accent : AppColors.primary;
 
   /// Brand accent green.
   Color get accentColor => AppColors.accent;
+
+  /// Deep Forest Green / Midnight Bento surfaces.
+  Color get forestGreen => isDark ? const Color(0xFF090F17) : AppColors.midnightCard;
+
+  /// Warm Harvest Gold accent.
+  Color get harvestGold => AppColors.harvestGold;
+
+  /// Deep Harvest Gold.
+  Color get harvestGoldDark => AppColors.harvestGoldDark;
+
+  /// Soft Harvest Gold surface.
+  Color get harvestGoldSurface =>
+      isDark ? const Color(0xFF241C06) : AppColors.harvestGoldSurface;
 
   /// Divider color.
   Color get dividerColor => isDark ? const Color(0xFF1E2E25) : AppColors.divider;

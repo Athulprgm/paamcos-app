@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:multicred_agent/core/errors/api_error_mapper.dart';
 import 'package:multicred_agent/core/errors/app_exception.dart';
+import 'package:multicred_agent/core/localization/app_localizations.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
 import 'package:multicred_agent/core/theme/app_typography.dart';
 import 'package:multicred_agent/core/theme/theme_context.dart';
@@ -55,7 +56,9 @@ class ErrorRetryView extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             Text(
-              title,
+              title == 'Something went wrong'
+                  ? context.bi('Something went wrong', 'എന്തോ പിശക് സംഭവിച്ചു')
+                  : title,
               textAlign: TextAlign.center,
               style: AppTypography.titleMedium.copyWith(
                 color: context.textPrimary,
@@ -72,17 +75,26 @@ class ErrorRetryView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 22),
-            FilledButton.icon(
+            ElevatedButton.icon(
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Try Again'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(0, 46),
-                padding: const EdgeInsets.symmetric(horizontal: 26),
+              icon: const Icon(Icons.refresh_rounded, size: 20, color: AppColors.ink),
+              label: Text(
+                context.bi('Try Again', 'വീണ്ടും ശ്രമിക്കുക'),
+                style: const TextStyle(
+                  fontFamily: 'Space Grotesk',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.ink,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.accentLime,
+                foregroundColor: AppColors.ink,
+                elevation: 0,
+                minimumSize: const Size(0, 56),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(18),
                 ),
               ),
             ),

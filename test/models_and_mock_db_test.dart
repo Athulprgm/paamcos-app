@@ -56,7 +56,7 @@ void main() {
       expect(page.pipeline.totalLeads, greaterThan(0));
     });
 
-    test('Downline page returns team members and KPIs', () {
+    test('Downline page returns team members and KPIs and filters by status', () {
       final LoginResult? login = db.login(
         identifier: 'AG-2026-004',
         password: 'active123',
@@ -66,6 +66,12 @@ void main() {
       final DownlinePageResult page = db.downlinesPage(agent: agent);
       expect(page.agents, isNotEmpty);
       expect(page.kpis.totalDownlines, greaterThan(0));
+
+      final DownlinePageResult activePage = db.downlinesPage(
+        agent: agent,
+        status: AgentAccountStatus.active,
+      );
+      expect(activePage.agents.every((a) => a.status == AgentAccountStatus.active), isTrue);
     });
 
     test('Commission overview and list returns valid period records', () {

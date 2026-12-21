@@ -1,17 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:multicred_agent/core/errors/app_exception.dart';
+import 'package:multicred_agent/core/localization/app_localizations.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
-import 'package:multicred_agent/core/theme/app_theme.dart';
-import 'package:multicred_agent/core/theme/app_typography.dart';
-import 'package:multicred_agent/core/theme/theme_context.dart';
 import 'package:multicred_agent/core/utils/date_period_utils.dart';
 import 'package:multicred_agent/core/utils/url_launcher_helper.dart';
 import 'package:multicred_agent/features/auth/data/models/agent_user_model.dart';
 import 'package:multicred_agent/features/auth/providers/auth_notifier.dart';
 
-/// Full screen gate for agents whose account is `pending`, `inactive` or
-/// `rejected`. Renders a tailored card per status.
+/// Full screen gate for agents whose account is `pending`, `inactive` or `rejected`.
 class AgentStatusGateScreen extends ConsumerWidget {
   const AgentStatusGateScreen({super.key});
 
@@ -21,31 +18,27 @@ class AgentStatusGateScreen extends ConsumerWidget {
     final AgentUser? agent = auth.valueOrNull;
 
     if (agent == null) {
-      // Mid-logout or bootstrap frame.
-      return Scaffold(
-        backgroundColor: context.scaffoldBg,
-        body: const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
+      return const Scaffold(
+        backgroundColor: AppColors.bg,
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.ink),
         ),
       );
     }
 
     return Scaffold(
-      backgroundColor: context.scaffoldBg,
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(22, 28, 22, 34),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: switch (agent.status) {
                 AgentAccountStatus.pending => _PendingCard(agent: agent),
                 AgentAccountStatus.inactive => _InactiveCard(agent: agent),
                 AgentAccountStatus.rejected => _RejectedCard(agent: agent),
-                AgentAccountStatus.active =>
-                  // Should never be reached (redirect guard), but keep a safe
-                  // landing if the status flips while this screen is open.
-                  _PendingCard(agent: agent),
+                AgentAccountStatus.active => _PendingCard(agent: agent),
               },
             ),
           ),
@@ -54,8 +47,6 @@ class AgentStatusGateScreen extends ConsumerWidget {
     );
   }
 }
-
-// ── Shared chrome ──────────────────────────────────────────────────────────
 
 class _GateShell extends ConsumerWidget {
   const _GateShell({
@@ -89,82 +80,75 @@ class _GateShell extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             Container(
-              width: 64,
-              height: 64,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
-                color: context.cardBg,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: context.isDark
-                      ? AppColors.primary.withValues(alpha: 0.4)
-                      : AppColors.cardBorderLime,
-                  width: 1.5,
-                ),
-                boxShadow: <BoxShadow>[
-                  BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.15),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+                color: AppColors.ink,
+                borderRadius: BorderRadius.circular(16),
               ),
-              child: const Center(
-                child: Text(
-                  'M',
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.primary,
-                  ),
+              alignment: Alignment.center,
+              child: const Text(
+                'PA',
+                style: TextStyle(
+                  fontFamily: 'Space Grotesk',
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.accentLime,
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 20),
         Container(
-          padding: const EdgeInsets.fromLTRB(22, 26, 22, 26),
-          decoration: AppTheme.glassCard(
-            radius: 24,
-            isDark: context.isDark,
-            background: context.cardBg,
-            borderColor: context.cardBorderColor,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(22), // 22 cards
+            border: Border.all(color: AppColors.border, width: 1),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Container(
-                width: 72,
-                height: 72,
+                width: 60,
+                height: 60,
                 decoration: BoxDecoration(
                   color: iconColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: iconColor.withValues(alpha: 0.55)),
+                  borderRadius: BorderRadius.circular(18),
                 ),
-                child: Icon(icon, color: iconColor, size: 36),
+                alignment: Alignment.center,
+                child: Icon(icon, color: iconColor, size: 30),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               Text(
                 eyebrow,
-                style: AppTypography.overline.copyWith(
-                  color: context.textMuted,
-                  letterSpacing: 1.2,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  color: AppColors.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontFamily: 'Space Grotesk',
+                  color: AppColors.ink,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 22,
                 ),
               ),
               const SizedBox(height: 6),
               Text(
-                title,
-                style: AppTypography.headline.copyWith(
-                  color: context.textPrimary,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
                 subtitle,
-                style: AppTypography.bodySmall.copyWith(
-                  color: context.textSecondary,
-                  height: 1.5,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  color: AppColors.muted,
+                  fontSize: 13,
+                  height: 1.4,
                 ),
               ),
               const SizedBox(height: 20),
@@ -172,14 +156,16 @@ class _GateShell extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         _LogoutButton(checking: checking),
         const SizedBox(height: 10),
         Text(
-          'Signed in as ${agent.agentId} • ${agent.rank.name}',
+          '${context.bi('Signed in as', 'ലോഗിൻ ചെയ്തത്')} ${agent.agentId} • ${agent.rank.name}',
           textAlign: TextAlign.center,
-          style: AppTypography.caption.copyWith(
-            color: context.textMuted,
+          style: const TextStyle(
+            fontFamily: 'Inter',
+            color: AppColors.muted,
+            fontSize: 12,
           ),
         ),
       ],
@@ -199,17 +185,14 @@ class _InfoRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: context.isDark
-            ? const Color(0xFF16221C)
-            : const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: context.cardBorderColor),
+        color: AppColors.bg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (icon != null) ...<Widget>[
-            Icon(icon, size: 18, color: context.textMuted),
+            Icon(icon, size: 18, color: AppColors.ink),
             const SizedBox(width: 10),
           ],
           Expanded(
@@ -218,16 +201,21 @@ class _InfoRow extends StatelessWidget {
               children: <Widget>[
                 Text(
                   label.toUpperCase(),
-                  style: AppTypography.overline.copyWith(
-                    color: context.textMuted,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    color: AppColors.muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
                   value,
-                  style: AppTypography.bodyMedium.copyWith(
-                    color: context.textPrimary,
+                  style: const TextStyle(
+                    fontFamily: 'Inter',
+                    color: AppColors.ink,
                     fontWeight: FontWeight.w600,
+                    fontSize: 13,
                   ),
                 ),
               ],
@@ -256,19 +244,26 @@ class _LogoutButton extends ConsumerWidget {
               height: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             )
-          : const Icon(Icons.logout_rounded, size: 18),
-      label: Text(checking ? 'Checking…' : 'Logout'),
+          : const Icon(Icons.logout_rounded, size: 18, color: AppColors.ink),
+      label: Text(
+        checking
+            ? context.bi('Checking…', 'പരിശോധിക്കുന്നു…')
+            : context.l10n.signOut,
+        style: const TextStyle(
+          fontFamily: 'Inter',
+          color: AppColors.ink,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
       style: OutlinedButton.styleFrom(
-        foregroundColor: context.textSecondary,
-        side: BorderSide(color: context.cardBorderColor),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        side: const BorderSide(color: AppColors.ink, width: 1.5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        padding: const EdgeInsets.symmetric(vertical: 14),
       ),
     );
   }
 }
-
-// ── pending ────────────────────────────────────────────────────────────────
 
 class _PendingCard extends ConsumerWidget {
   const _PendingCard({required this.agent});
@@ -281,12 +276,13 @@ class _PendingCard extends ConsumerWidget {
         .select((AsyncValue<AgentUser?> a) => a.isLoading && a.hasValue));
 
     Future<void> checkStatus() async {
-      final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(context);
+      final messenger = ScaffoldMessenger.maybeOf(context);
       try {
         await ref.read(authNotifierProvider.notifier).refreshProfile();
         messenger?.showSnackBar(
           const SnackBar(
             content: Text('Verification status refreshed.'),
+            backgroundColor: AppColors.ink,
           ),
         );
       } catch (e) {
@@ -295,6 +291,7 @@ class _PendingCard extends ConsumerWidget {
             content: Text(
               e is AppException ? e.userFriendlyMessage : 'Could not refresh right now.',
             ),
+            backgroundColor: AppColors.danger,
           ),
         );
       }
@@ -304,61 +301,74 @@ class _PendingCard extends ConsumerWidget {
       agent: agent,
       icon: Icons.hourglass_top_rounded,
       iconColor: AppColors.warning,
-      eyebrow: 'ACCOUNT PENDING',
-      title: 'Awaiting Super Admin Verification',
-      subtitle:
-          'Your application has been received. Access to the portal is '
-          'enabled once the Super Admin verifies your account.',
+      eyebrow: context.bi('ACCOUNT PENDING', 'അക്കൗണ്ട് പെൻഡിംഗ്'),
+      title: context.bi(
+        'Awaiting Super Admin Verification',
+        'സൂപ്പർ അഡ്മിൻ പരിശോധന കാത്തിരിക്കുന്നു',
+      ),
+      subtitle: context.bi(
+        'Your application has been received. Access to the portal is enabled once the Super Admin verifies your account.',
+        'നിങ്ങളുടെ അപേക്ഷ ലഭിച്ചിട്ടുണ്ട്. സൂപ്പർ അഡ്മിൻ അക്കൗണ്ട് പരിശോധിച്ചുറപ്പിച്ച ശേഷം പോർട്ടൽ ഉപയോഗിക്കാം.',
+      ),
       children: <Widget>[
         _InfoRow(
-          label: 'Agent ID',
+          label: context.l10n.agentCode,
           value: agent.agentId,
           icon: Icons.badge_outlined,
         ),
         const SizedBox(height: 10),
         _InfoRow(
-          label: 'Branch',
-          value: agent.branch?.name ?? 'Free Field (Cross-branch)',
+          label: context.l10n.branch,
+          value: agent.branch?.name ??
+              context.bi('Free Field (Cross-branch)', 'ഫ്രീ ഫീൽഡ് (ക്രോസ്-ബ്രാഞ്ച്)'),
           icon: Icons.storefront_outlined,
         ),
         const SizedBox(height: 10),
         _InfoRow(
-          label: 'Joining Date',
+          label: context.bi('Joining Date', 'ചേർന്ന തീയതി'),
           value: DatePeriodUtils.formatDate(agent.joiningDate),
           icon: Icons.calendar_month_outlined,
         ),
         const SizedBox(height: 18),
-        FilledButton.icon(
-          onPressed: refreshing ? null : checkStatus,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+        SizedBox(
+          height: 56,
+          child: ElevatedButton.icon(
+            onPressed: refreshing ? null : checkStatus,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.accentLime,
+              foregroundColor: AppColors.ink,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
             ),
-          ),
-          icon: refreshing
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Icon(Icons.refresh_rounded, size: 18),
-          label: Text(
-            refreshing ? 'Checking…' : 'Check Verification Status',
-            style: const TextStyle(fontWeight: FontWeight.w700),
+            icon: refreshing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.ink,
+                    ),
+                  )
+                : const Icon(Icons.refresh_rounded, size: 18, color: AppColors.ink),
+            label: Text(
+              refreshing
+                  ? context.bi('Checking…', 'പരിശോധിക്കുന്നു…')
+                  : context.bi('Check Verification Status', 'പരിശോധന സ്റ്റാറ്റസ് കാണുക'),
+              style: const TextStyle(
+                fontFamily: 'Space Grotesk',
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+                color: AppColors.ink,
+              ),
+            ),
           ),
         ),
       ],
     );
   }
 }
-
-// ── inactive ───────────────────────────────────────────────────────────────
 
 class _InactiveCard extends ConsumerWidget {
   const _InactiveCard({required this.agent});
@@ -369,78 +379,66 @@ class _InactiveCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ReportingStaffSummary? staff = agent.reportingStaff;
     final String contactName =
-        staff?.name ?? agent.branch?.name ?? 'Multicred Support';
+        staff?.name ?? agent.branch?.name ?? 'Pristine Support';
     final String? phone = staff?.phone ?? agent.branch?.phone;
-    final String designation = <String>[
-      if (staff?.designation != null) staff!.designation!,
-      if (staff?.branchName != null) staff!.branchName!,
-    ].join(' • ');
 
     return _GateShell(
       agent: agent,
       icon: Icons.pause_circle_outline_rounded,
       iconColor: AppColors.danger,
-      eyebrow: 'ACCOUNT INACTIVE',
-      title: 'Account Inactive',
-      subtitle:
-          'Your Field Agent account has been deactivated. Contact your '
-          'reporting staff or branch office to reactivate access.',
+      eyebrow: context.bi('ACCOUNT INACTIVE', 'അക്കൗണ്ട് നിഷ്ക്രിയം'),
+      title: context.bi('Account Inactive', 'അക്കൗണ്ട് നിഷ്ക്രിയമാണ്'),
+      subtitle: context.bi(
+        'Your Field Agent account has been deactivated. Contact your reporting staff or branch office to reactivate access.',
+        'നിങ്ങളുടെ ഫീൽഡ് ഏജന്റ് അക്കൗണ്ട് നിഷ്ക്രിയമാക്കിയിരിക്കുന്നു. വീണ്ടും സജീവമാക്കാൻ റിപ്പോർട്ടിംഗ് സ്റ്റാഫിനെയോ ബ്രാഞ്ച് ഓഫീസിനെയോ ബന്ധപ്പെടുക.',
+      ),
       children: <Widget>[
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.info.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.info.withValues(alpha: 0.3)),
+            color: AppColors.bg,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(
+              const Text(
                 'CONTACT FOR REACTIVATION',
-                style: AppTypography.overline.copyWith(
-                  color: AppColors.info,
-                  letterSpacing: 1.1,
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.muted,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Row(
                 children: <Widget>[
                   Container(
-                    width: 44,
-                    height: 44,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
-                      color: AppColors.info.withValues(alpha: 0.16),
-                      shape: BoxShape.circle,
+                      color: AppColors.ink,
+                      borderRadius: BorderRadius.circular(12),
                     ),
+                    alignment: Alignment.center,
                     child: const Icon(
                       Icons.person_outline_rounded,
-                      color: AppColors.info,
-                      size: 24,
+                      color: AppColors.accentLime,
+                      size: 20,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          contactName,
-                          style: AppTypography.titleSmall.copyWith(
-                            color: context.textPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (designation.isNotEmpty) ...<Widget>[
-                          const SizedBox(height: 2),
-                          Text(
-                            designation,
-                            style: AppTypography.caption.copyWith(
-                              color: context.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ],
+                    child: Text(
+                      contactName,
+                      style: const TextStyle(
+                        fontFamily: 'Space Grotesk',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
                     ),
                   ),
                 ],
@@ -450,23 +448,14 @@ class _InactiveCard extends ConsumerWidget {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final bool ok = await UrlLauncherHelper.call(phone);
-                      if (!ok && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Could not open the dialer.'),
-                          ),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.call_rounded, size: 17),
+                    onPressed: () => UrlLauncherHelper.call(phone),
+                    icon: const Icon(Icons.call_rounded, size: 16, color: AppColors.ink),
                     label: Text(phone),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.info,
-                      side: const BorderSide(color: AppColors.info),
+                      foregroundColor: AppColors.ink,
+                      side: const BorderSide(color: AppColors.ink),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(18),
                       ),
                     ),
                   ),
@@ -481,18 +470,10 @@ class _InactiveCard extends ConsumerWidget {
           value: agent.branch?.name ?? 'Free Field (Cross-branch)',
           icon: Icons.storefront_outlined,
         ),
-        const SizedBox(height: 10),
-        _InfoRow(
-          label: 'Member Code',
-          value: agent.memberCode,
-          icon: Icons.pin_outlined,
-        ),
       ],
     );
   }
 }
-
-// ── rejected ───────────────────────────────────────────────────────────────
 
 class _RejectedCard extends ConsumerWidget {
   const _RejectedCard({required this.agent});
@@ -505,49 +486,44 @@ class _RejectedCard extends ConsumerWidget {
       agent: agent,
       icon: Icons.cancel_outlined,
       iconColor: AppColors.danger,
-      eyebrow: 'APPLICATION REJECTED',
-      title: 'Application Rejected',
-      subtitle:
-          'Unfortunately your Field Agent application was not approved. '
-          'The reason is shared below for your reference.',
+      eyebrow: context.bi('APPLICATION REJECTED', 'അപേക്ഷ നിരസിച്ചു'),
+      title: context.bi('Application Rejected', 'അപേക്ഷ നിരസിക്കപ്പെട്ടു'),
+      subtitle: context.bi(
+        'Unfortunately your Field Agent application was not approved. The reason is shared below for your reference.',
+        'ക്ഷമിക്കണം, നിങ്ങളുടെ ഫീൽഡ് ഏജന്റ് അപേക്ഷ അംഗീകരിക്കപ്പെട്ടില്ല. കാരണം താഴെ നൽകിയിരിക്കുന്നു.',
+      ),
       children: <Widget>[
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.danger.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.danger.withValues(alpha: 0.35)),
+            color: AppColors.danger.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Row(
-                children: <Widget>[
-                  const Icon(
-                    Icons.info_outline_rounded,
-                    color: AppColors.danger,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'REASON',
-                    style: AppTypography.overline.copyWith(
-                      color: AppColors.danger,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
+              const Text(
+                'REASON',
+                style: TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.danger,
+                ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
               Text(
                 (agent.rejectionReason == null ||
                         agent.rejectionReason!.trim().isEmpty)
                     ? 'No reason was provided. Please contact your branch office.'
                     : agent.rejectionReason!,
-                style: AppTypography.bodyMedium.copyWith(
-                  color: context.textPrimary,
-                  height: 1.5,
+                style: const TextStyle(
+                  fontFamily: 'Inter',
+                  fontSize: 13,
+                  color: AppColors.ink,
+                  height: 1.4,
                 ),
               ),
             ],
@@ -558,12 +534,6 @@ class _RejectedCard extends ConsumerWidget {
           label: 'Agent ID',
           value: agent.agentId,
           icon: Icons.badge_outlined,
-        ),
-        const SizedBox(height: 10),
-        _InfoRow(
-          label: 'Branch',
-          value: agent.branch?.name ?? 'Free Field (Cross-branch)',
-          icon: Icons.storefront_outlined,
         ),
       ],
     );

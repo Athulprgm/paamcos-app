@@ -70,6 +70,11 @@ _$EligibilityCriteriaSnapshotImpl _$$EligibilityCriteriaSnapshotImplFromJson(
       actualQualifyingFacilitators:
           (json['actual_qualifying_facilitators'] as num?)?.toInt() ?? 0,
       isFacilitatorsMet: json['is_facilitators_met'] as bool? ?? false,
+      requiredConvertedLeads:
+          (json['required_converted_leads'] as num?)?.toInt() ?? 10,
+      actualConvertedLeads:
+          (json['actual_converted_leads'] as num?)?.toInt() ?? 0,
+      isConvertedLeadsMet: json['is_converted_leads_met'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$$EligibilityCriteriaSnapshotImplToJson(
@@ -85,6 +90,9 @@ Map<String, dynamic> _$$EligibilityCriteriaSnapshotImplToJson(
           instance.requiredQualifyingFacilitators,
       'actual_qualifying_facilitators': instance.actualQualifyingFacilitators,
       'is_facilitators_met': instance.isFacilitatorsMet,
+      'required_converted_leads': instance.requiredConvertedLeads,
+      'actual_converted_leads': instance.actualConvertedLeads,
+      'is_converted_leads_met': instance.isConvertedLeadsMet,
     };
 
 _$CareerEvaluationModelImpl _$$CareerEvaluationModelImplFromJson(

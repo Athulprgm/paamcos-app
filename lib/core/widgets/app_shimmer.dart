@@ -122,6 +122,7 @@ class DashboardSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppShimmer(
       child: ListView(
+        shrinkWrap: true,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         physics: const NeverScrollableScrollPhysics(),
         children: <Widget>[
@@ -231,15 +232,18 @@ class ListPageSkeleton extends StatelessWidget {
     super.key,
     this.itemCount = 5,
     this.hasHeader = true,
+    this.shrinkWrap = true,
   });
 
   final int itemCount;
   final bool hasHeader;
+  final bool shrinkWrap;
 
   @override
   Widget build(BuildContext context) {
     return AppShimmer(
       child: ListView(
+        shrinkWrap: shrinkWrap,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         physics: const NeverScrollableScrollPhysics(),
         children: <Widget>[
@@ -304,6 +308,7 @@ class DetailPageSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppShimmer(
       child: ListView(
+        shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         physics: const NeverScrollableScrollPhysics(),
         children: <Widget>[

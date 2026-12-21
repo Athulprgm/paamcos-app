@@ -3,21 +3,21 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:multicred_agent/core/localization/app_localizations.dart';
 import 'package:multicred_agent/core/router/route_names.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
-import 'package:multicred_agent/core/theme/app_typography.dart';
 import 'package:multicred_agent/core/theme/theme_context.dart';
 import 'package:multicred_agent/core/utils/date_period_utils.dart';
+import 'package:multicred_agent/core/utils/responsive_layout.dart';
 import 'package:multicred_agent/core/widgets/app_shimmer.dart';
 import 'package:multicred_agent/core/widgets/empty_state_view.dart';
 import 'package:multicred_agent/core/widgets/error_retry_view.dart';
-import 'package:multicred_agent/core/widgets/inr_text.dart';
 import 'package:multicred_agent/core/widgets/status_badge.dart';
 import 'package:multicred_agent/features/leads/data/models/lead_filter_params.dart';
 import 'package:multicred_agent/features/leads/data/models/lead_model.dart';
-import 'package:multicred_agent/features/leads/data/models/lead_pipeline_stats_model.dart';
 import 'package:multicred_agent/features/leads/providers/leads_provider.dart';
 
+/// My Leads screen styled to match Image 6.
 class MyLeadsScreen extends ConsumerStatefulWidget {
   const MyLeadsScreen({super.key});
 
@@ -60,160 +60,228 @@ class _MyLeadsScreenState extends ConsumerState<MyLeadsScreen> {
     final AsyncValue<LeadPageResult> pageAsync = ref.watch(leadsListProvider);
 
     return Scaffold(
-      backgroundColor: context.scaffoldBg,
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push(RouteNames.leadsNew),
-        backgroundColor: context.primaryColor,
-        foregroundColor: AppColors.onPrimary,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text(
-          'New Lead',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-      body: Column(
-        children: <Widget>[
-          // Search & Filter header
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-            color: context.scaffoldBg,
-            child: Column(
-              children: <Widget>[
-                // Search bar with live debounce
-                TextField(
-                  controller: _searchController,
-                  style: TextStyle(color: context.textPrimary, fontSize: 14),
-                  onChanged: _onSearchChanged,
-                  decoration: InputDecoration(
-                    hintText: 'Search leads by name, phone...',
-                    hintStyle:
-                        TextStyle(color: context.textMuted, fontSize: 14),
-                    prefixIcon: Icon(Icons.search_rounded,
-                        color: context.textSecondary, size: 20),
-                    suffixIcon: _searchController.text.isNotEmpty
-                        ? IconButton(
-                            icon: Icon(Icons.clear,
-                                color: context.textSecondary, size: 18),
-                            onPressed: () {
-                              _searchController.clear();
-                              _onSearchChanged('');
-                              setState(() {});
-                            },
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: context.cardBg,
-                    contentPadding:
-                        const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: context.cardBorderColor),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: context.cardBorderColor),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: context.primaryColor),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: SafeArea(
+        child: ResponsiveLayout.constrainWidth(
+          context,
+          child: Column(
+            children: <Widget>[
+            // Header: "My Leads" + "+ New lead" button
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: <Widget>[
+                  Text(
+                    context.l10n.myLeads,
+                    style: TextStyle(
+                      fontFamily: 'Space Grotesk',
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: context.textPrimary,
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-
-                // Status Filter Chips
-                SizedBox(
-                  height: 36,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: <Widget>[
-                      _FilterTabChip(
-                        label: 'All',
-                        isSelected: params.status == null,
-                        onTap: () {
-                          ref.read(leadFilterParamsProvider.notifier).state =
-                              params.copyWith(status: null);
-                        },
+                  ElevatedButton.icon(
+                    onPressed: () => context.push(RouteNames.leadsNew),
+                    icon: const Icon(Icons.add_rounded, size: 18, color: AppColors.ink),
+                    label: Text(
+                      context.bi('New lead', 'പുതിയ ലീഡ്'),
+                      style: const TextStyle(
+                        fontFamily: 'Space Grotesk',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                        color: AppColors.ink,
                       ),
-                      ...LeadStatus.values.map(
-                        (LeadStatus s) => _FilterTabChip(
-                          label: s.label,
-                          isSelected: params.status == s,
-                          onTap: () {
-                            ref.read(leadFilterParamsProvider.notifier).state =
-                                params.copyWith(status: s);
-                          },
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.accentLime,
+                      foregroundColor: AppColors.ink,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Search Bar & Filter Icon
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextField(
+                      controller: _searchController,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        color: context.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      onChanged: _onSearchChanged,
+                      decoration: InputDecoration(
+                        hintText: context.bi(
+                          'Search name or phone',
+                          'പേര് അല്ലെങ്കിൽ ഫോൺ തിരയുക',
+                        ),
+                        hintStyle: TextStyle(
+                          fontFamily: 'Inter',
+                          color: context.textMuted,
+                          fontSize: 13,
+                        ),
+                        prefixIcon: Icon(Icons.search_rounded,
+                            color: context.textMuted, size: 20),
+                        suffixIcon: _searchController.text.isNotEmpty
+                            ? IconButton(
+                                icon: Icon(Icons.clear_rounded,
+                                    color: context.textMuted, size: 18),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  _onSearchChanged('');
+                                  setState(() {});
+                                },
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: context.cardBg,
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          borderSide: BorderSide(color: context.cardBorderColor),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          borderSide: BorderSide(color: context.cardBorderColor),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          borderSide: BorderSide(color: context.isDark ? AppColors.accentLime : AppColors.ink, width: 1.5),
                         ),
                       ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          Divider(height: 1, color: context.dividerColor),
-
-          // Content
-          Expanded(
-            child: pageAsync.when(
-              loading: () => const ListPageSkeleton(hasHeader: true),
-              error: (Object err, _) => ErrorRetryView(
-                title: 'Unable to load leads',
-                error: err,
-                onRetry: () => ref.refresh(leadsListProvider),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: context.cardBg,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: context.cardBorderColor),
+                    ),
+                    child: IconButton(
+                      icon: Icon(Icons.tune_rounded, color: context.textPrimary, size: 20),
+                      onPressed: () {},
+                    ),
+                  ),
+                ],
               ),
-              data: (LeadPageResult data) {
-                final List<LeadModel> leads = data.leads;
-
-                return RefreshIndicator(
-                  color: context.primaryColor,
-                  backgroundColor: context.cardBg,
-                  onRefresh: () async => ref.refresh(leadsListProvider),
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 12),
-                    children: <Widget>[
-                      // Pipeline Summary strip
-                      _PipelineSummaryBar(pipeline: data.pipeline),
-                      const SizedBox(height: 14),
-
-                      if (leads.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 40),
-                          child: EmptyStateView(
-                            icon: Icons.person_search_rounded,
-                            title: 'No leads found',
-                            message: params.search.isNotEmpty ||
-                                    params.status != null
-                                ? 'No results matched your filters. Try clearing search or status.'
-                                : 'Expand your member network by creating your first lead.',
-                            actionLabel: params.search.isNotEmpty ||
-                                    params.status != null
-                                ? 'Reset Filters'
-                                : 'Create Lead',
-                            onAction: () {
-                              if (params.search.isNotEmpty ||
-                                  params.status != null) {
-                                _searchController.clear();
-                                ref.read(leadFilterParamsProvider.notifier).state =
-                                    LeadFilterParams.initial();
-                              } else {
-                                context.push(RouteNames.leadsNew);
-                              }
-                            },
-                          ),
-                        )
-                      else
-                        ...leads.map((LeadModel lead) =>
-                            _LeadListItemCard(lead: lead)),
-                      const SizedBox(height: 68), // FAB spacing
-                    ],
-                  ),
-                );
-              },
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+
+            // Status Filter Chips
+            SizedBox(
+              height: 36,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                children: <Widget>[
+                  _FilterTabChip(
+                    label: context.tr('all'),
+                    isSelected: params.status == null,
+                    onTap: () {
+                      ref.read(leadFilterParamsProvider.notifier).state =
+                          params.copyWith(status: null);
+                    },
+                  ),
+                  ...LeadStatus.values.map(
+                    (LeadStatus s) => _FilterTabChip(
+                      label: context.l10n.localizeStatus(s.label),
+                      isSelected: params.status == s,
+                      onTap: () {
+                        ref.read(leadFilterParamsProvider.notifier).state =
+                            params.copyWith(status: s);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Main List
+            Expanded(
+              child: pageAsync.when(
+                loading: () => const ListPageSkeleton(hasHeader: true),
+                error: (Object err, _) => ErrorRetryView(
+                  title: context.bi('Unable to load leads', 'ലീഡുകൾ ലോഡ് ചെയ്യാനായില്ല'),
+                  error: err,
+                  onRetry: () => ref.refresh(leadsListProvider),
+                ),
+                data: (LeadPageResult data) {
+                  final List<LeadModel> leads = data.leads;
+
+                  return RefreshIndicator(
+                    color: AppColors.ink,
+                    backgroundColor: AppColors.accentLime,
+                    onRefresh: () async => ref.refresh(leadsListProvider),
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 16),
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      children: <Widget>[
+                        if (leads.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 40),
+                            child: EmptyStateView(
+                              icon: Icons.person_search_rounded,
+                              title: context.bi('No leads found', 'ലീഡുകളൊന്നും കണ്ടെത്തിയില്ല'),
+                              message: params.search.isNotEmpty ||
+                                      params.status != null
+                                  ? context.bi(
+                                      'No results matched your filters. Try clearing search or status.',
+                                      'നിങ്ങളുടെ ഫിൽട്ടറുകൾക്ക് അനുയോജ്യമായ ഫലങ്ങളൊന്നുമില്ല.',
+                                    )
+                                  : context.bi(
+                                      'Expand your member network by creating your first lead.',
+                                      'നിങ്ങളുടെ ആദ്യത്തെ ലീഡ് സൃഷ്ടിച്ച് അംഗങ്ങളുടെ ശൃംഖല വികസിപ്പിക്കുക.',
+                                    ),
+                              actionLabel: params.search.isNotEmpty ||
+                                      params.status != null
+                                  ? context.bi('Reset Filters', 'ഫിൽട്ടർ നീക്കുക')
+                                  : context.bi('Create Lead', 'ലീഡ് ചേർക്കുക'),
+                              onAction: () {
+                                if (params.search.isNotEmpty ||
+                                    params.status != null) {
+                                  _searchController.clear();
+                                  ref.read(leadFilterParamsProvider.notifier).state =
+                                      LeadFilterParams.initial();
+                                } else {
+                                  context.push(RouteNames.leadsNew);
+                                }
+                              },
+                            ),
+                          )
+                        else
+                          ...leads.map((LeadModel lead) =>
+                              _LeadListItemCard(lead: lead)),
+                        const SizedBox(height: 100),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+        ),
       ),
     );
   }
@@ -238,113 +306,25 @@ class _FilterTabChip extends StatelessWidget {
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
-            color: isSelected
-                ? context.primaryColor.withValues(alpha: 0.16)
-                : context.cardBg,
-            borderRadius: BorderRadius.circular(20),
+            color: isSelected ? AppColors.ink : AppColors.surface,
+            borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color: isSelected
-                  ? context.primaryColor
-                  : context.cardBorderColor,
-              width: isSelected ? 1.4 : 1.0,
+              color: isSelected ? AppColors.ink : AppColors.border,
             ),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: isSelected
-                  ? context.primaryColor
-                  : context.textSecondary,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              fontSize: 12.5,
+              fontFamily: 'Inter',
+              color: isSelected ? Colors.white : AppColors.ink,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+              fontSize: 12,
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _PipelineSummaryBar extends StatelessWidget {
-  const _PipelineSummaryBar({required this.pipeline});
-
-  final LeadPipelineStats pipeline;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: context.cardBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.cardBorderColor),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: <Widget>[
-          _PipelineStatItem(label: 'Total', count: pipeline.totalLeads),
-          _PipelineStatItem(
-              label: 'New',
-              count: pipeline.countFor(LeadStatus.newLead),
-              color: AppColors.info),
-          _PipelineStatItem(
-              label: 'Contacted',
-              count: pipeline.countFor(LeadStatus.contacted),
-              color: context.primaryColor),
-          _PipelineStatItem(
-              label: 'Interested',
-              count: pipeline.countFor(LeadStatus.interested),
-              color: AppColors.warning),
-          _PipelineStatItem(
-              label: 'Converted',
-              count: pipeline.convertedCount,
-              color: AppColors.success),
-        ],
-      ),
-    );
-  }
-}
-
-class _PipelineStatItem extends StatelessWidget {
-  const _PipelineStatItem({
-    required this.label,
-    required this.count,
-    this.color,
-  });
-
-  final String label;
-  final int count;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: <Widget>[
-        Text(
-          '$count',
-          style: AppTypography.titleSmall.copyWith(
-            fontWeight: FontWeight.bold,
-            color: color ?? context.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: AppTypography.caption.copyWith(
-            color: context.textMuted,
-            fontSize: 11,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -356,43 +336,44 @@ class _LeadListItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String location = lead.address ?? 'Satara';
+    final String dateStr = DatePeriodUtils.formatDate(lead.createdAt);
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: context.cardBg,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.cardBorderColor),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Colors.black.withValues(alpha: context.isDark ? 0.2 : 0.03),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: context.cardBorderColor, width: 1),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: () => context.push(RouteNames.lead(lead.id)),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(22),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor:
-                          context.primaryColor.withValues(alpha: 0.14),
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: context.isDark ? const Color(0xFF1C2722) : const Color(0xFFEBE6D9),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
                       child: Text(
                         lead.initials,
                         style: TextStyle(
-                          color: context.primaryColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                          fontFamily: 'Space Grotesk',
+                          color: context.isDark ? AppColors.accentLime : AppColors.ink,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
                         ),
                       ),
                     ),
@@ -403,24 +384,22 @@ class _LeadListItemCard extends StatelessWidget {
                         children: <Widget>[
                           Text(
                             lead.name,
-                            style: AppTypography.titleMedium.copyWith(
-                              fontWeight: FontWeight.w600,
+                            style: TextStyle(
+                              fontFamily: 'Space Grotesk',
+                              fontWeight: FontWeight.w700,
+                              fontSize: 17,
                               color: context.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Row(
-                            children: <Widget>[
-                              Icon(Icons.phone_rounded,
-                                  size: 13, color: context.textSecondary),
-                              const SizedBox(width: 4),
-                              Text(
-                                lead.mobile,
-                                style: AppTypography.bodySmall.copyWith(
-                                  color: context.textSecondary,
-                                ),
-                              ),
-                            ],
+                          Text(
+                            lead.mobile,
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              color: context.textMuted,
+                              fontWeight: FontWeight.w500,
+                              fontSize: 13,
+                            ),
                           ),
                         ],
                       ),
@@ -428,72 +407,40 @@ class _LeadListItemCard extends StatelessWidget {
                     StatusBadge.lead(lead.status, dense: true),
                   ],
                 ),
+                const SizedBox(height: 12),
+                Divider(height: 1, color: context.cardBorderColor),
                 const SizedBox(height: 10),
-                Divider(height: 1, color: context.dividerColor),
-                const SizedBox(height: 8),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: <Widget>[
-                    if (lead.interestedScheme != null)
-                      Expanded(
-                        child: Text(
-                          lead.interestedScheme!.name,
-                          style: AppTypography.caption.copyWith(
-                            color: context.textSecondary,
+                    Row(
+                      children: <Widget>[
+                        Icon(
+                          Icons.location_on_outlined,
+                          size: 14,
+                          color: context.textMuted,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          location,
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: context.textMuted,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
+                      ],
+                    ),
+                    Text(
+                      dateStr,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: context.textMuted,
                       ),
-                    if (lead.expectedAmount > 0) ...<Widget>[
-                      const SizedBox(width: 8),
-                      InrText(
-                        lead.expectedAmount,
-                        style: AppTypography.label.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: context.primaryColor,
-                        ),
-                        compact: true,
-                      ),
-                    ],
-                    if (lead.followUpDate != null) ...<Widget>[
-                      const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: (lead.isOverdue
-                                  ? AppColors.danger
-                                  : AppColors.warning)
-                              .withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Icon(
-                              lead.isOverdue
-                                  ? Icons.error_outline
-                                  : Icons.schedule,
-                              size: 12,
-                              color: lead.isOverdue
-                                  ? AppColors.danger
-                                  : AppColors.warning,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              DatePeriodUtils.formatDate(lead.followUpDate!),
-                              style: TextStyle(
-                                color: lead.isOverdue
-                                    ? AppColors.danger
-                                    : AppColors.warning,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                   ],
                 ),
               ],

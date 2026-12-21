@@ -1,5 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
-
+import 'package:multicred_agent/core/config/app_env.dart';
 import '../../../auth/data/models/agent_user_model.dart';
 import '../../../lookups/data/models/agent_rank_model.dart';
 import '../../../lookups/data/models/branch_model.dart';
@@ -37,9 +37,29 @@ class DownlineAgentModel with _$DownlineAgentModel {
   }) = _DownlineAgentModel;
 
   factory DownlineAgentModel.fromJson(Map<String, dynamic> json) =>
-      _$DownlineAgentModelFromJson(json);
+      _$DownlineAgentModelFromJson(_normalizeDownlineAgentJson(json));
 
   bool get isFreeField => branch == null;
+
+  /// Formatted profile image URL resolved against `AppEnv.apiHost` if relative.
+  String? get formattedProfileImageUrl {
+    if (profileImageUrl == null || profileImageUrl!.trim().isEmpty) {
+      return null;
+    }
+    final String url = profileImageUrl!.trim();
+    if (url.startsWith('http://') ||
+        url.startsWith('https://') ||
+        url.startsWith('data:') ||
+        url.startsWith('file://') ||
+        url.startsWith('assets/')) {
+      return url;
+    }
+    final String host = AppEnv.apiHost;
+    if (url.startsWith('/')) {
+      return '$host$url';
+    }
+    return '$host/$url';
+  }
 
   /// `AK` from `Arun Kumar`.
   String get initials {
@@ -63,4 +83,21 @@ class DownlineAgentModel with _$DownlineAgentModel {
     if (head.isEmpty || tail.isEmpty) return '?';
     return (head + tail).toUpperCase();
   }
+}
+
+Map<String, dynamic> _normalizeDownlineAgentJson(Map<String, dynamic> json) {
+  final Map<String, dynamic> normalized = Map<String, dynamic>.from(json);
+
+  final dynamic profileImageVal = normalized['profile_image_url'] ??
+      normalized['profile_image'] ??
+      normalized['profile_photo'] ??
+      normalized['avatar_url'] ??
+      normalized['avatar'] ??
+      normalized['photo'] ??
+      normalized['image'];
+  if (profileImageVal != null && profileImageVal.toString().trim().isNotEmpty) {
+    normalized['profile_image_url'] = profileImageVal.toString().trim();
+  }
+
+  return normalized;
 }

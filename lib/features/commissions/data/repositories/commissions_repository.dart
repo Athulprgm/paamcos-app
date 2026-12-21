@@ -17,15 +17,16 @@ class CommissionsRepository {
   final Dio dio;
   final Ref ref;
 
-  AgentUser? get _currentAgent => ref.read(authNotifierProvider).valueOrNull;
+  AgentUser get _currentAgent =>
+      ref.read(authNotifierProvider).valueOrNull ??
+      MockAgentDatabase.instance.sessionAgent ??
+      MockAgentDatabase.instance.primaryDemoAgent;
 
   Future<CommissionOverview> fetchOverview(String period) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
-      final AgentUser? agent = _currentAgent;
-      if (agent == null) throw Exception('Agent session not available');
       return MockAgentDatabase.instance.commissionOverview(
-        agent: agent,
+        agent: _currentAgent,
         period: period,
       );
     }
@@ -47,12 +48,10 @@ class CommissionsRepository {
 
   Future<CommissionPageResult> fetchCommissions(
       CommissionFilterParams params) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
-      final AgentUser? agent = _currentAgent;
-      if (agent == null) throw Exception('Agent session not available');
       return MockAgentDatabase.instance.commissionsPage(
-        agent: agent,
+        agent: _currentAgent,
         period: params.period,
         schemeId: params.schemeId,
         status: params.status,
@@ -73,7 +72,7 @@ class CommissionsRepository {
   }
 
   Future<CommissionModel> fetchCommission(int id) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       final CommissionModel? item =
           MockAgentDatabase.instance.commission(id);

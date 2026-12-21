@@ -35,7 +35,7 @@ class ImageUploadHelper {
         AndroidUiSettings(
           toolbarTitle: 'Crop Profile Photo',
           toolbarColor: const Color(0xFF0A0F2C),
-          toolbarWidgetColor: const Color(0xFFC7F000),
+          toolbarWidgetColor: const Color(0xFFD4AF37),
           lockAspectRatio: true,
           hideBottomControls: true,
         ),

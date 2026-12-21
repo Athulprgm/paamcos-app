@@ -7,11 +7,15 @@ import 'package:multicred_agent/features/downline/data/repositories/downline_rep
 
 final downlineSearchQueryProvider = StateProvider<String>((ref) => '');
 
+final downlineStatusFilterProvider = StateProvider<String>((ref) => 'all');
+
 final downlinesListProvider =
     FutureProvider.autoDispose<DownlinePageResult>((ref) async {
   final String search = ref.watch(downlineSearchQueryProvider);
+  final String status = ref.watch(downlineStatusFilterProvider);
   return ref.watch(downlineRepositoryProvider).fetchDownlines(
         search: search.isEmpty ? null : search,
+        status: status == 'all' ? null : status,
       );
 });
 

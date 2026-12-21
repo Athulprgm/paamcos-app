@@ -78,15 +78,23 @@ class EmptyStateView extends StatelessWidget {
               const SizedBox(height: 20),
               OutlinedButton.icon(
                 onPressed: onAction,
-                icon: const Icon(Icons.refresh_rounded, size: 17),
-                label: Text(actionLabel!),
+                icon: Icon(Icons.refresh_rounded, size: 18, color: context.isDark ? AppColors.accentLime : AppColors.ink),
+                label: Text(
+                  actionLabel!,
+                  style: TextStyle(
+                    fontFamily: 'Inter',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: context.isDark ? AppColors.accentLime : AppColors.ink,
+                  ),
+                ),
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primary),
+                  minimumSize: const Size(0, 56),
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  backgroundColor: context.cardBg,
+                  side: BorderSide(color: context.isDark ? AppColors.accentLime : AppColors.ink, width: 1.5),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(18),
                   ),
                 ),
               ),

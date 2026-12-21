@@ -48,4 +48,18 @@ class AuthMockDataSource implements AuthRemoteDataSource {
     await Future<void>.delayed(const Duration(milliseconds: 120));
     _db.sessionAgent = null;
   }
+
+  static final RegExp _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
+  @override
+  Future<String> sendForgotPasswordEmail(String email) async {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final String trimmed = email.trim();
+    if (trimmed.isEmpty || !_emailPattern.hasMatch(trimmed)) {
+      throw const AppException.validation(
+        message: 'Please enter a valid email address.',
+      );
+    }
+    return 'We have sent a new password reset link to $trimmed. Please check your email inbox to reset your password.';
+  }
 }

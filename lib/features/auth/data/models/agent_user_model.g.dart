@@ -33,6 +33,10 @@ _$AgentUserImpl _$$AgentUserImplFromJson(Map<String, dynamic> json) =>
           ? null
           : ReportingStaffSummary.fromJson(
               json['reporting_staff'] as Map<String, dynamic>),
+      unreadNotificationsCount:
+          (json['unread_notifications_count'] as num?)?.toInt() ?? 0,
+      pigmiEnabled: json['pigmi_enabled'] as bool? ?? false,
+      isPigmiOnly: json['is_pigmi_only'] as bool? ?? false,
     );
 
 Map<String, dynamic> _$$AgentUserImplToJson(_$AgentUserImpl instance) =>
@@ -53,6 +57,9 @@ Map<String, dynamic> _$$AgentUserImplToJson(_$AgentUserImpl instance) =>
       'branch': instance.branch?.toJson(),
       'parent_agent': instance.parentAgent?.toJson(),
       'reporting_staff': instance.reportingStaff?.toJson(),
+      'unread_notifications_count': instance.unreadNotificationsCount,
+      'pigmi_enabled': instance.pigmiEnabled,
+      'is_pigmi_only': instance.isPigmiOnly,
     };
 
 const _$AgentAccountStatusEnumMap = {

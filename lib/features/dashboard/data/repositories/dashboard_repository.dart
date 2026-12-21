@@ -16,12 +16,10 @@ class DashboardRepository {
   final Ref ref;
 
   Future<DashboardSummary> fetchSummary() async {
-    final AgentUser? agent = ref.read(authNotifierProvider).valueOrNull;
-    if (kUseMockApi) {
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      if (agent == null) {
-        throw Exception('Agent session not available');
-      }
+    if (AppEnv.isMockMode(ref)) {
+      final AgentUser agent = ref.read(authNotifierProvider).valueOrNull ??
+          MockAgentDatabase.instance.sessionAgent ??
+          MockAgentDatabase.instance.primaryDemoAgent;
       return MockAgentDatabase.instance.dashboard(agent);
     }
 

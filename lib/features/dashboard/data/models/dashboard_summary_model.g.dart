@@ -68,6 +68,28 @@ const _$CareerEligibilityBadgeEnumMap = {
   CareerEligibilityBadge.underReview: 'UNDER REVIEW',
 };
 
+_$DashboardShareSummaryImpl _$$DashboardShareSummaryImplFromJson(
+        Map<String, dynamic> json) =>
+    _$DashboardShareSummaryImpl(
+      shareAccountNumber: json['share_account_number'] as String?,
+      totalShares: (json['total_shares'] as num?)?.toInt() ?? 0,
+      totalShareCapital:
+          (json['total_share_capital'] as num?)?.toDouble() ?? 0.0,
+      pendingPurchasesCount:
+          (json['pending_purchases_count'] as num?)?.toInt() ?? 0,
+      shareValue: (json['share_value'] as num?)?.toDouble() ?? 100.0,
+    );
+
+Map<String, dynamic> _$$DashboardShareSummaryImplToJson(
+        _$DashboardShareSummaryImpl instance) =>
+    <String, dynamic>{
+      'share_account_number': instance.shareAccountNumber,
+      'total_shares': instance.totalShares,
+      'total_share_capital': instance.totalShareCapital,
+      'pending_purchases_count': instance.pendingPurchasesCount,
+      'share_value': instance.shareValue,
+    };
+
 _$DashboardSummaryImpl _$$DashboardSummaryImplFromJson(
         Map<String, dynamic> json) =>
     _$DashboardSummaryImpl(
@@ -87,6 +109,10 @@ _$DashboardSummaryImpl _$$DashboardSummaryImplFromJson(
               ?.map((e) => CommissionModel.fromJson(e as Map<String, dynamic>))
               .toList() ??
           const <CommissionModel>[],
+      shareSummary: json['share_summary'] == null
+          ? null
+          : DashboardShareSummary.fromJson(
+              json['share_summary'] as Map<String, dynamic>),
     );
 
 Map<String, dynamic> _$$DashboardSummaryImplToJson(
@@ -100,4 +126,5 @@ Map<String, dynamic> _$$DashboardSummaryImplToJson(
       'recent_leads': instance.recentLeads.map((e) => e.toJson()).toList(),
       'recent_commissions':
           instance.recentCommissions.map((e) => e.toJson()).toList(),
+      'share_summary': instance.shareSummary?.toJson(),
     };

@@ -39,8 +39,11 @@ Map<String, dynamic> _$$AgentNotificationModelImplToJson(
 
 const _$NotificationCategoryEnumMap = {
   NotificationCategory.all: 'all',
-  NotificationCategory.deposits: 'deposits',
   NotificationCategory.commissions: 'commissions',
+  NotificationCategory.leads: 'leads',
+  NotificationCategory.deposits: 'deposits',
+  NotificationCategory.shares: 'shares',
+  NotificationCategory.pigmi: 'pigmi',
   NotificationCategory.career: 'career',
   NotificationCategory.branchNotices: 'branch_notices',
 };

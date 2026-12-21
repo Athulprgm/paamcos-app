@@ -17,22 +17,29 @@ class DownlineRepository {
   final Dio dio;
   final Ref ref;
 
-  AgentUser? get _currentAgent => ref.read(authNotifierProvider).valueOrNull;
+  AgentUser get _currentAgent =>
+      ref.read(authNotifierProvider).valueOrNull ??
+      MockAgentDatabase.instance.sessionAgent ??
+      MockAgentDatabase.instance.primaryDemoAgent;
 
   Future<DownlinePageResult> fetchDownlines({
     int page = 1,
     int perPage = 20,
     String? search,
+    String? status,
   }) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
-      final AgentUser? agent = _currentAgent;
-      if (agent == null) throw Exception('Agent session not available');
+      AgentAccountStatus? accountStatus;
+      if (status != null && status.isNotEmpty && status.toLowerCase() != 'all') {
+        accountStatus = parseAgentAccountStatus(status);
+      }
       return MockAgentDatabase.instance.downlinesPage(
-        agent: agent,
+        agent: _currentAgent,
         page: page,
         perPage: perPage,
         search: search ?? '',
+        status: accountStatus,
       );
     }
 
@@ -43,6 +50,8 @@ class DownlineRepository {
           'page': page,
           'per_page': perPage,
           if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+          if (status != null && status.trim().isNotEmpty && status.toLowerCase() != 'all')
+            'status': status.trim().toLowerCase(),
         },
       );
       return DownlinePageResult.fromJson(
@@ -54,7 +63,7 @@ class DownlineRepository {
   }
 
   Future<DownlineAgentModel> fetchDownline(int id) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
       final DownlineAgentModel? agent = MockAgentDatabase.instance.downline(id);
       if (agent == null) throw Exception('Downline agent #$id not found');
@@ -78,7 +87,7 @@ class DownlineRepository {
     required String name,
     required DateTime joiningDate,
   }) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       return MockAgentDatabase.instance.suggestAgentId(
         name: name,
         joiningDate: joiningDate,
@@ -102,18 +111,18 @@ class DownlineRepository {
   }
 
   Future<DownlineAgentModel> recruit(RecruitAgentRequest request) async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
-      final AgentUser? agent = _currentAgent;
-      if (agent == null) throw Exception('Agent session not available');
       return MockAgentDatabase.instance.recruit(
         request,
-        parentAgentId: agent.id,
+        parentAgentId: _currentAgent.id,
       );
     }
 
     try {
       final Map<String, dynamic> map = request.toJson();
+      map['joining_date'] = request.joiningDate.toIso8601String().split('T').first;
+      map.remove('profile_image_path');
       if (request.profileImagePath != null) {
         map['profile_image'] = await MultipartFile.fromFile(
           request.profileImagePath!,

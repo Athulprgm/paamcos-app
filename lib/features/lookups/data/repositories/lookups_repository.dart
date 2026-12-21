@@ -9,12 +9,13 @@ import 'package:multicred_agent/features/lookups/data/models/lookups_bundle_mode
 
 /// `GET /api/v1/agent/lookups/bootstrap` -> branches + schemes + ranks.
 class LookupsRepository {
-  const LookupsRepository({required this.dio});
+  const LookupsRepository({required this.dio, required this.ref});
 
   final Dio dio;
+  final Ref ref;
 
   Future<LookupsBundle> fetchBootstrap() async {
-    if (kUseMockApi) {
+    if (AppEnv.isMockMode(ref)) {
       await Future<void>.delayed(const Duration(milliseconds: 260));
       return MockAgentDatabase.instance.lookups();
     }
@@ -33,5 +34,5 @@ class LookupsRepository {
 
 /// Lookups repository singleton.
 final lookupsRepositoryProvider = Provider<LookupsRepository>((ref) {
-  return LookupsRepository(dio: ref.watch(dioProvider));
+  return LookupsRepository(dio: ref.watch(dioProvider), ref: ref);
 });

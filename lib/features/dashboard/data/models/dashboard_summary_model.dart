@@ -54,6 +54,21 @@ class CareerSnapshot with _$CareerSnapshot {
       _$CareerSnapshotFromJson(json);
 }
 
+/// Shareholding brief embedded inside `GET /api/v1/agent/dashboard`.
+@freezed
+class DashboardShareSummary with _$DashboardShareSummary {
+  const factory DashboardShareSummary({
+    String? shareAccountNumber,
+    @Default(0) int totalShares,
+    @Default(0.0) double totalShareCapital,
+    @Default(0) int pendingPurchasesCount,
+    @Default(100.0) double shareValue,
+  }) = _DashboardShareSummary;
+
+  factory DashboardShareSummary.fromJson(Map<String, dynamic> json) =>
+      _$DashboardShareSummaryFromJson(json);
+}
+
 /// `GET /api/v1/agent/dashboard` response.
 @freezed
 class DashboardSummary with _$DashboardSummary {
@@ -64,6 +79,7 @@ class DashboardSummary with _$DashboardSummary {
     @Default(<LeadModel>[]) List<LeadModel> pendingFollowUps,
     @Default(<LeadModel>[]) List<LeadModel> recentLeads,
     @Default(<CommissionModel>[]) List<CommissionModel> recentCommissions,
+    DashboardShareSummary? shareSummary,
   }) = _DashboardSummary;
 
   factory DashboardSummary.fromJson(Map<String, dynamic> json) =>

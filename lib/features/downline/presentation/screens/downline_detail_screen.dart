@@ -3,13 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:multicred_agent/core/router/route_names.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
-import 'package:multicred_agent/core/theme/app_typography.dart';
 import 'package:multicred_agent/core/theme/theme_context.dart';
 import 'package:multicred_agent/core/utils/nav_extensions.dart';
+import 'package:multicred_agent/core/utils/responsive_layout.dart';
 import 'package:multicred_agent/core/utils/url_launcher_helper.dart';
 import 'package:multicred_agent/core/widgets/app_shimmer.dart';
 import 'package:multicred_agent/core/widgets/error_retry_view.dart';
 import 'package:multicred_agent/core/widgets/inr_text.dart';
+import 'package:multicred_agent/core/widgets/pristine_brand_widgets.dart';
 import 'package:multicred_agent/core/widgets/status_badge.dart';
 import 'package:multicred_agent/features/downline/data/models/downline_agent_model.dart';
 import 'package:multicred_agent/features/downline/providers/downline_provider.dart';
@@ -25,19 +26,21 @@ class DownlineDetailScreen extends ConsumerWidget {
         ref.watch(downlineDetailProvider(agentId));
 
     return Scaffold(
-      backgroundColor: context.scaffoldBg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: context.cardBg,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
+          icon: Icon(Icons.arrow_back_rounded, color: context.textPrimary),
           onPressed: () => context.safePop(RouteNames.downline),
         ),
         title: Text(
           'Agent Details',
-          style: AppTypography.titleLarge.copyWith(
+          style: TextStyle(
+            fontFamily: 'Space Grotesk',
             color: context.textPrimary,
             fontWeight: FontWeight.w700,
+            fontSize: 17,
           ),
         ),
       ),
@@ -51,53 +54,33 @@ class DownlineDetailScreen extends ConsumerWidget {
         data: (DownlineAgentModel agent) {
           final DateFormat dateFmt = DateFormat('dd MMM yyyy');
 
-          return RefreshIndicator(
-            color: context.primaryColor,
-            backgroundColor: context.cardBg,
-            onRefresh: () async => ref.refresh(downlineDetailProvider(agentId)),
+          return ResponsiveLayout.constrainWidth(
+            context,
+            child: RefreshIndicator(
+              color: AppColors.ink,
+              backgroundColor: AppColors.accentLime,
+              onRefresh: () async => ref.refresh(downlineDetailProvider(agentId)),
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
               children: <Widget>[
                 // Header profile card
                 Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: context.cardBg,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: context.isDark
-                          ? const Color(0xFF1E2E25)
-                          : AppColors.cardBorderLime,
-                      width: 1.2,
-                    ),
-                    boxShadow: <BoxShadow>[
-                      BoxShadow(
-                        color: Colors.black
-                            .withValues(alpha: context.isDark ? 0.3 : 0.05),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    color: AppColors.ink,
+                    borderRadius: BorderRadius.circular(28), // 28 hero
                   ),
                   child: Column(
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          CircleAvatar(
-                            radius: 30,
-                            backgroundColor:
-                                context.primaryColor.withValues(alpha: 0.15),
-                            foregroundImage: agent.profileImageUrl != null
-                                ? NetworkImage(agent.profileImageUrl!)
-                                : null,
-                            child: Text(
-                              agent.initials,
-                              style: TextStyle(
-                                color: context.primaryColor,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 20,
-                              ),
-                            ),
+                          AgentAvatar(
+                            imageUrl: agent.formattedProfileImageUrl,
+                            initials: agent.initials,
+                            size: 52,
+                            borderRadius: BorderRadius.circular(16),
+                            backgroundColor: AppColors.accentLime,
+                            textColor: AppColors.ink,
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -106,79 +89,73 @@ class DownlineDetailScreen extends ConsumerWidget {
                               children: <Widget>[
                                 Text(
                                   agent.name,
-                                  style: AppTypography.titleLarge.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: context.textPrimary,
+                                  style: const TextStyle(
+                                    fontFamily: 'Space Grotesk',
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                    fontSize: 22,
                                   ),
                                 ),
-                                const SizedBox(height: 3),
+                                const SizedBox(height: 2),
                                 Text(
-                                  'ID: ${agent.agentId} • Code: ${agent.memberCode}',
-                                  style: AppTypography.caption.copyWith(
-                                    color: context.textSecondary,
+                                  'ID: ${agent.agentId}',
+                                  style: const TextStyle(
+                                    fontFamily: 'Inter',
+                                    color: AppColors.border,
+                                    fontSize: 13,
                                   ),
-                                ),
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: <Widget>[
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: context.primaryColor
-                                            .withValues(alpha: 0.14),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        agent.rank.name,
-                                        style: TextStyle(
-                                          color: context.primaryColor,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    StatusBadge.agentStatus(agent.status,
-                                        dense: true),
-                                  ],
                                 ),
                               ],
                             ),
                           ),
+                          StatusBadge.agentStatus(agent.status, dense: true),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
                       Row(
                         children: <Widget>[
                           Expanded(
                             child: OutlinedButton.icon(
                               onPressed: () =>
                                   UrlLauncherHelper.call(agent.phone),
-                              icon: const Icon(Icons.call_rounded, size: 18),
-                              label: const Text('Call'),
+                              icon: const Icon(Icons.phone_rounded,
+                                  size: 18, color: Colors.white),
+                              label: const Text(
+                                'Call Agent',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 13,
+                                  color: Colors.white,
+                                ),
+                              ),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: context.primaryColor,
-                                side: BorderSide(color: context.primaryColor),
+                                side: const BorderSide(color: AppColors.border),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(18),
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 12),
                           Expanded(
-                            child: OutlinedButton.icon(
+                            child: ElevatedButton.icon(
                               onPressed: () =>
-                                  UrlLauncherHelper.email(agent.email),
-                              icon: const Icon(Icons.email_outlined, size: 18),
-                              label: const Text('Email'),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: context.textPrimary,
-                                side: BorderSide(
-                                    color: context.cardBorderColor),
+                                  UrlLauncherHelper.whatsapp(agent.phone),
+                              icon: const Icon(Icons.chat_rounded,
+                                  size: 18, color: AppColors.ink),
+                              label: const Text(
+                                'WhatsApp',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 13,
+                                  color: AppColors.ink,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.accentLime,
+                                elevation: 0,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(18),
                                 ),
                               ),
                             ),
@@ -188,180 +165,110 @@ class DownlineDetailScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-
-                // Performance snapshot
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: context.cardBg,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: context.cardBorderColor),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        'Performance Metrics',
-                        style: TextStyle(
-                          color: context.textPrimary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: _MetricTile(
-                              label: 'Total Business',
-                              customValue: InrText(
-                                agent.totalCollectionAmount,
-                                style: AppTypography.titleMedium.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: context.primaryColor,
-                                ),
-                                compact: true,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: _MetricTile(
-                              label: 'Total Leads',
-                              value: '${agent.totalLeadsCount}',
-                            ),
-                          ),
-                          Expanded(
-                            child: _MetricTile(
-                              label: 'Converted',
-                              value: '${agent.convertedLeadsCount}',
-                              valueColor: AppColors.success,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
 
                 // Details Card
                 Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: context.cardBg,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: context.cardBorderColor),
+                    borderRadius: BorderRadius.circular(22), // 22 cards
+                    border: Border.all(color: context.cardBorderColor, width: 1),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        'Profile Information',
+                        'Downline Performance & Details',
                         style: TextStyle(
+                          fontFamily: 'Space Grotesk',
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
                           color: context.textPrimary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
                         ),
                       ),
+                      const SizedBox(height: 16),
+                      _RowItem(label: 'Rank', value: agent.rank.name),
                       const SizedBox(height: 12),
-                      _InfoRow(label: 'Phone', value: agent.phone),
-                      _InfoRow(label: 'Email', value: agent.email),
-                      _InfoRow(
-                        label: 'Branch',
-                        value: agent.branch?.name ?? 'Free Field Agent',
+                      _RowItem(label: 'Email', value: agent.email),
+                      const SizedBox(height: 12),
+                      _RowItem(label: 'Phone', value: agent.phone),
+                      const SizedBox(height: 12),
+                      _RowItem(
+                          label: 'Branch',
+                          value: agent.branch?.name ?? 'Head Office'),
+                      const SizedBox(height: 12),
+                      _RowItem(
+                          label: 'Joined Date',
+                          value: dateFmt.format(agent.joiningDate)),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: <Widget>[
+                          const Text(
+                            'Total Team Deposit Volume',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                          InrText(
+                            agent.totalCollectionAmount,
+                            style: const TextStyle(
+                              fontFamily: 'Space Grotesk',
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                        ],
                       ),
-                      _InfoRow(
-                        label: 'Joining Date',
-                        value: dateFmt.format(agent.joiningDate),
-                      ),
-                      if (agent.place != null && agent.place!.isNotEmpty)
-                        _InfoRow(label: 'Place', value: agent.place!),
-                      if (agent.address != null && agent.address!.isNotEmpty)
-                        _InfoRow(label: 'Address', value: agent.address!),
                     ],
                   ),
                 ),
+                const SizedBox(height: 40),
               ],
             ),
-          );
-        },
+          ),
+        );
+      },
       ),
     );
   }
 }
 
-class _MetricTile extends StatelessWidget {
-  const _MetricTile({
-    required this.label,
-    this.value,
-    this.customValue,
-    this.valueColor,
-  });
-
-  final String label;
-  final String? value;
-  final Widget? customValue;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        customValue ??
-            Text(
-              value ?? '',
-              style: AppTypography.titleMedium.copyWith(
-                fontWeight: FontWeight.bold,
-                color: valueColor ?? context.textPrimary,
-              ),
-            ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: AppTypography.caption.copyWith(
-            color: context.textSecondary,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value});
+class _RowItem extends StatelessWidget {
+  const _RowItem({required this.label, required this.value});
 
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          SizedBox(
-            width: 120,
-            child: Text(
-              label,
-              style: AppTypography.bodySmall.copyWith(
-                color: context.textSecondary,
-              ),
-            ),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: <Widget>[
+        Text(
+          label,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: context.textMuted,
           ),
-          Expanded(
-            child: Text(
-              value,
-              style: AppTypography.bodySmall.copyWith(
-                color: context.textPrimary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: context.textPrimary,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

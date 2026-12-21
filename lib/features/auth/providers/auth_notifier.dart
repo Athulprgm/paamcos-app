@@ -1,10 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:multicred_agent/core/config/app_env.dart';
+import 'package:multicred_agent/core/mock/mock_agent_database.dart';
+import 'package:multicred_agent/core/network/dio_provider.dart';
+import 'package:multicred_agent/core/services/push_notification_service.dart';
 import 'package:multicred_agent/core/storage/secure_storage_service.dart';
 import 'package:multicred_agent/features/auth/data/models/agent_user_model.dart';
 import 'package:multicred_agent/features/auth/data/models/login_request_model.dart';
 import 'package:multicred_agent/features/auth/data/repositories/auth_repository.dart';
+import 'package:multicred_agent/features/auth/providers/get_started_provider.dart';
 
 /// Global, `keepAlive` session state for the single `AgentUser` principal.
 ///
@@ -23,26 +28,33 @@ class AuthNotifier extends AsyncNotifier<AgentUser?> {
   @override
   Future<AgentUser?> build() async {
     final AuthRepository repo = ref.read(authRepositoryProvider);
-    await ref.read(authTokenStoreProvider).load();
+    try {
+      await ref.read(authTokenStoreProvider).load();
+    } catch (_) {
+      // Storage issue: fall back gracefully
+    }
 
     if (!ref.read(authTokenStoreProvider).hasToken) {
-      await repo.clearCachedUser();
+      if (AppEnv.isMockMode(ref)) {
+        return MockAgentDatabase.instance.sessionAgent;
+      }
+      unawaited(repo.clearCachedUser());
       return null;
     }
 
-    final AgentUser? cached = await repo.readCachedUser();
-    if (cached != null) {
-      // Validate the restored session in the background; failures surface
-      // through the 401/403 interceptors.
-      unawaited(refreshProfile());
-      return cached;
-    }
-
     try {
-      return await repo.fetchMe();
+      final AgentUser? cached = await repo.readCachedUser();
+      if (cached != null) {
+        unawaited(refreshProfile());
+        _syncPushToken();
+        return cached;
+      }
+
+      final AgentUser user = await repo.fetchMe();
+      _syncPushToken();
+      return user;
     } catch (e) {
-      // No usable cache and the session could not be restored.
-      await repo.clearCachedUser();
+      unawaited(repo.clearCachedUser());
       return null;
     }
   }
@@ -61,7 +73,9 @@ class AuthNotifier extends AsyncNotifier<AgentUser?> {
           .read(authRepositoryProvider)
           .login(LoginRequest(identifier: identifier, password: password));
       if (epoch != _epoch) return;
+      await ref.read(getStartedNotifierProvider.notifier).markCompleted();
       state = AsyncData<AgentUser?>(result.agent);
+      _syncPushToken();
     } catch (e) {
       if (epoch == _epoch) {
         state = const AsyncData<AgentUser?>(null);
@@ -74,10 +88,19 @@ class AuthNotifier extends AsyncNotifier<AgentUser?> {
   Future<void> logout() async {
     _epoch++;
     try {
+      await PushNotificationService.instance.unregisterTokenFromBackend(
+        dio: ref.read(dioProvider),
+        isMock: AppEnv.isMockMode(ref),
+      );
       await ref.read(authRepositoryProvider).logout();
     } finally {
       state = const AsyncData<AgentUser?>(null);
     }
+  }
+
+  /// Sends a password reset link to the given [email].
+  Future<String> sendForgotPasswordEmail(String email) async {
+    return ref.read(authRepositoryProvider).sendForgotPasswordEmail(email);
   }
 
   /// Re-fetches the agent profile (`GET /auth/me`).
@@ -126,10 +149,20 @@ class AuthNotifier extends AsyncNotifier<AgentUser?> {
   /// HTTP 401: wipe token + cached user and reset to `null`.
   void forceLogout() {
     _epoch++;
+    PushNotificationService.instance.clearActiveSession();
     final AuthRepository repo = ref.read(authRepositoryProvider);
     unawaited(repo.tokenStore.setToken(null));
     unawaited(repo.clearCachedUser());
     state = const AsyncData<AgentUser?>(null);
+  }
+
+  void _syncPushToken() {
+    unawaited(
+      PushNotificationService.instance.syncTokenWithBackend(
+        dio: ref.read(dioProvider),
+        isMock: AppEnv.isMockMode(ref),
+      ),
+    );
   }
 }
 

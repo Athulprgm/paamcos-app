@@ -13,6 +13,17 @@ class UrlLauncherHelper {
     return _launch(Uri(scheme: 'tel', path: digits));
   }
 
+  static Future<bool> whatsapp(String? phone, {String? message}) async {
+    final String raw = (phone ?? '').trim();
+    if (raw.isEmpty) return false;
+    final String digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return false;
+    final String phoneWithCountry = digits.length == 10 ? '91$digits' : digits;
+    final Uri uri = Uri.parse(
+        'https://wa.me/$phoneWithCountry${message != null && message.isNotEmpty ? '?text=${Uri.encodeComponent(message)}' : ''}');
+    return _launch(uri);
+  }
+
   static Future<bool> email(
     String? address, {
     String? subject,

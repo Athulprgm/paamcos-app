@@ -1,4 +1,4 @@
-# multicred_agent
+# paamcos-app
 
 A new Flutter project.
 

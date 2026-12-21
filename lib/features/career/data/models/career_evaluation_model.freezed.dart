@@ -579,6 +579,12 @@ mixin _$EligibilityCriteriaSnapshot {
   int get requiredQualifyingFacilitators => throw _privateConstructorUsedError;
   int get actualQualifyingFacilitators => throw _privateConstructorUsedError;
   bool get isFacilitatorsMet => throw _privateConstructorUsedError;
+  @JsonKey(name: 'required_converted_leads')
+  int get requiredConvertedLeads => throw _privateConstructorUsedError;
+  @JsonKey(name: 'actual_converted_leads')
+  int get actualConvertedLeads => throw _privateConstructorUsedError;
+  @JsonKey(name: 'is_converted_leads_met')
+  bool get isConvertedLeadsMet => throw _privateConstructorUsedError;
 
   /// Serializes this EligibilityCriteriaSnapshot to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -607,7 +613,10 @@ abstract class $EligibilityCriteriaSnapshotCopyWith<$Res> {
       bool isIndividualDepositMet,
       int requiredQualifyingFacilitators,
       int actualQualifyingFacilitators,
-      bool isFacilitatorsMet});
+      bool isFacilitatorsMet,
+      @JsonKey(name: 'required_converted_leads') int requiredConvertedLeads,
+      @JsonKey(name: 'actual_converted_leads') int actualConvertedLeads,
+      @JsonKey(name: 'is_converted_leads_met') bool isConvertedLeadsMet});
 }
 
 /// @nodoc
@@ -635,6 +644,9 @@ class _$EligibilityCriteriaSnapshotCopyWithImpl<$Res,
     Object? requiredQualifyingFacilitators = null,
     Object? actualQualifyingFacilitators = null,
     Object? isFacilitatorsMet = null,
+    Object? requiredConvertedLeads = null,
+    Object? actualConvertedLeads = null,
+    Object? isConvertedLeadsMet = null,
   }) {
     return _then(_value.copyWith(
       requiredTeamDeposit: null == requiredTeamDeposit
@@ -673,6 +685,18 @@ class _$EligibilityCriteriaSnapshotCopyWithImpl<$Res,
           ? _value.isFacilitatorsMet
           : isFacilitatorsMet // ignore: cast_nullable_to_non_nullable
               as bool,
+      requiredConvertedLeads: null == requiredConvertedLeads
+          ? _value.requiredConvertedLeads
+          : requiredConvertedLeads // ignore: cast_nullable_to_non_nullable
+              as int,
+      actualConvertedLeads: null == actualConvertedLeads
+          ? _value.actualConvertedLeads
+          : actualConvertedLeads // ignore: cast_nullable_to_non_nullable
+              as int,
+      isConvertedLeadsMet: null == isConvertedLeadsMet
+          ? _value.isConvertedLeadsMet
+          : isConvertedLeadsMet // ignore: cast_nullable_to_non_nullable
+              as bool,
     ) as $Val);
   }
 }
@@ -695,7 +719,10 @@ abstract class _$$EligibilityCriteriaSnapshotImplCopyWith<$Res>
       bool isIndividualDepositMet,
       int requiredQualifyingFacilitators,
       int actualQualifyingFacilitators,
-      bool isFacilitatorsMet});
+      bool isFacilitatorsMet,
+      @JsonKey(name: 'required_converted_leads') int requiredConvertedLeads,
+      @JsonKey(name: 'actual_converted_leads') int actualConvertedLeads,
+      @JsonKey(name: 'is_converted_leads_met') bool isConvertedLeadsMet});
 }
 
 /// @nodoc
@@ -722,6 +749,9 @@ class __$$EligibilityCriteriaSnapshotImplCopyWithImpl<$Res>
     Object? requiredQualifyingFacilitators = null,
     Object? actualQualifyingFacilitators = null,
     Object? isFacilitatorsMet = null,
+    Object? requiredConvertedLeads = null,
+    Object? actualConvertedLeads = null,
+    Object? isConvertedLeadsMet = null,
   }) {
     return _then(_$EligibilityCriteriaSnapshotImpl(
       requiredTeamDeposit: null == requiredTeamDeposit
@@ -760,6 +790,18 @@ class __$$EligibilityCriteriaSnapshotImplCopyWithImpl<$Res>
           ? _value.isFacilitatorsMet
           : isFacilitatorsMet // ignore: cast_nullable_to_non_nullable
               as bool,
+      requiredConvertedLeads: null == requiredConvertedLeads
+          ? _value.requiredConvertedLeads
+          : requiredConvertedLeads // ignore: cast_nullable_to_non_nullable
+              as int,
+      actualConvertedLeads: null == actualConvertedLeads
+          ? _value.actualConvertedLeads
+          : actualConvertedLeads // ignore: cast_nullable_to_non_nullable
+              as int,
+      isConvertedLeadsMet: null == isConvertedLeadsMet
+          ? _value.isConvertedLeadsMet
+          : isConvertedLeadsMet // ignore: cast_nullable_to_non_nullable
+              as bool,
     ));
   }
 }
@@ -776,7 +818,12 @@ class _$EligibilityCriteriaSnapshotImpl extends _EligibilityCriteriaSnapshot {
       this.isIndividualDepositMet = false,
       this.requiredQualifyingFacilitators = 0,
       this.actualQualifyingFacilitators = 0,
-      this.isFacilitatorsMet = false})
+      this.isFacilitatorsMet = false,
+      @JsonKey(name: 'required_converted_leads')
+      this.requiredConvertedLeads = 10,
+      @JsonKey(name: 'actual_converted_leads') this.actualConvertedLeads = 0,
+      @JsonKey(name: 'is_converted_leads_met')
+      this.isConvertedLeadsMet = false})
       : super._();
 
   factory _$EligibilityCriteriaSnapshotImpl.fromJson(
@@ -810,10 +857,19 @@ class _$EligibilityCriteriaSnapshotImpl extends _EligibilityCriteriaSnapshot {
   @override
   @JsonKey()
   final bool isFacilitatorsMet;
+  @override
+  @JsonKey(name: 'required_converted_leads')
+  final int requiredConvertedLeads;
+  @override
+  @JsonKey(name: 'actual_converted_leads')
+  final int actualConvertedLeads;
+  @override
+  @JsonKey(name: 'is_converted_leads_met')
+  final bool isConvertedLeadsMet;
 
   @override
   String toString() {
-    return 'EligibilityCriteriaSnapshot(requiredTeamDeposit: $requiredTeamDeposit, actualTeamDeposit: $actualTeamDeposit, isTeamDepositMet: $isTeamDepositMet, requiredIndividualDeposit: $requiredIndividualDeposit, actualIndividualDeposit: $actualIndividualDeposit, isIndividualDepositMet: $isIndividualDepositMet, requiredQualifyingFacilitators: $requiredQualifyingFacilitators, actualQualifyingFacilitators: $actualQualifyingFacilitators, isFacilitatorsMet: $isFacilitatorsMet)';
+    return 'EligibilityCriteriaSnapshot(requiredTeamDeposit: $requiredTeamDeposit, actualTeamDeposit: $actualTeamDeposit, isTeamDepositMet: $isTeamDepositMet, requiredIndividualDeposit: $requiredIndividualDeposit, actualIndividualDeposit: $actualIndividualDeposit, isIndividualDepositMet: $isIndividualDepositMet, requiredQualifyingFacilitators: $requiredQualifyingFacilitators, actualQualifyingFacilitators: $actualQualifyingFacilitators, isFacilitatorsMet: $isFacilitatorsMet, requiredConvertedLeads: $requiredConvertedLeads, actualConvertedLeads: $actualConvertedLeads, isConvertedLeadsMet: $isConvertedLeadsMet)';
   }
 
   @override
@@ -844,7 +900,13 @@ class _$EligibilityCriteriaSnapshotImpl extends _EligibilityCriteriaSnapshot {
                 other.actualQualifyingFacilitators ==
                     actualQualifyingFacilitators) &&
             (identical(other.isFacilitatorsMet, isFacilitatorsMet) ||
-                other.isFacilitatorsMet == isFacilitatorsMet));
+                other.isFacilitatorsMet == isFacilitatorsMet) &&
+            (identical(other.requiredConvertedLeads, requiredConvertedLeads) ||
+                other.requiredConvertedLeads == requiredConvertedLeads) &&
+            (identical(other.actualConvertedLeads, actualConvertedLeads) ||
+                other.actualConvertedLeads == actualConvertedLeads) &&
+            (identical(other.isConvertedLeadsMet, isConvertedLeadsMet) ||
+                other.isConvertedLeadsMet == isConvertedLeadsMet));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -859,7 +921,10 @@ class _$EligibilityCriteriaSnapshotImpl extends _EligibilityCriteriaSnapshot {
       isIndividualDepositMet,
       requiredQualifyingFacilitators,
       actualQualifyingFacilitators,
-      isFacilitatorsMet);
+      isFacilitatorsMet,
+      requiredConvertedLeads,
+      actualConvertedLeads,
+      isConvertedLeadsMet);
 
   /// Create a copy of EligibilityCriteriaSnapshot
   /// with the given fields replaced by the non-null parameter values.
@@ -889,7 +954,12 @@ abstract class _EligibilityCriteriaSnapshot
       final bool isIndividualDepositMet,
       final int requiredQualifyingFacilitators,
       final int actualQualifyingFacilitators,
-      final bool isFacilitatorsMet}) = _$EligibilityCriteriaSnapshotImpl;
+      final bool isFacilitatorsMet,
+      @JsonKey(name: 'required_converted_leads')
+      final int requiredConvertedLeads,
+      @JsonKey(name: 'actual_converted_leads') final int actualConvertedLeads,
+      @JsonKey(name: 'is_converted_leads_met')
+      final bool isConvertedLeadsMet}) = _$EligibilityCriteriaSnapshotImpl;
   const _EligibilityCriteriaSnapshot._() : super._();
 
   factory _EligibilityCriteriaSnapshot.fromJson(Map<String, dynamic> json) =
@@ -913,6 +983,15 @@ abstract class _EligibilityCriteriaSnapshot
   int get actualQualifyingFacilitators;
   @override
   bool get isFacilitatorsMet;
+  @override
+  @JsonKey(name: 'required_converted_leads')
+  int get requiredConvertedLeads;
+  @override
+  @JsonKey(name: 'actual_converted_leads')
+  int get actualConvertedLeads;
+  @override
+  @JsonKey(name: 'is_converted_leads_met')
+  bool get isConvertedLeadsMet;
 
   /// Create a copy of EligibilityCriteriaSnapshot
   /// with the given fields replaced by the non-null parameter values.

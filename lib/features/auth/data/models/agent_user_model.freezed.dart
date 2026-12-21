@@ -40,6 +40,9 @@ mixin _$AgentUser {
   ParentAgentSummary? get parentAgent => throw _privateConstructorUsedError;
   ReportingStaffSummary? get reportingStaff =>
       throw _privateConstructorUsedError;
+  int get unreadNotificationsCount => throw _privateConstructorUsedError;
+  bool get pigmiEnabled => throw _privateConstructorUsedError;
+  bool get isPigmiOnly => throw _privateConstructorUsedError;
 
   /// Serializes this AgentUser to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -73,7 +76,10 @@ abstract class $AgentUserCopyWith<$Res> {
       AgentRankSummary rank,
       BranchSummary? branch,
       ParentAgentSummary? parentAgent,
-      ReportingStaffSummary? reportingStaff});
+      ReportingStaffSummary? reportingStaff,
+      int unreadNotificationsCount,
+      bool pigmiEnabled,
+      bool isPigmiOnly});
 
   $AgentRankSummaryCopyWith<$Res> get rank;
   $BranchSummaryCopyWith<$Res>? get branch;
@@ -112,6 +118,9 @@ class _$AgentUserCopyWithImpl<$Res, $Val extends AgentUser>
     Object? branch = freezed,
     Object? parentAgent = freezed,
     Object? reportingStaff = freezed,
+    Object? unreadNotificationsCount = null,
+    Object? pigmiEnabled = null,
+    Object? isPigmiOnly = null,
   }) {
     return _then(_value.copyWith(
       id: null == id
@@ -178,6 +187,18 @@ class _$AgentUserCopyWithImpl<$Res, $Val extends AgentUser>
           ? _value.reportingStaff
           : reportingStaff // ignore: cast_nullable_to_non_nullable
               as ReportingStaffSummary?,
+      unreadNotificationsCount: null == unreadNotificationsCount
+          ? _value.unreadNotificationsCount
+          : unreadNotificationsCount // ignore: cast_nullable_to_non_nullable
+              as int,
+      pigmiEnabled: null == pigmiEnabled
+          ? _value.pigmiEnabled
+          : pigmiEnabled // ignore: cast_nullable_to_non_nullable
+              as bool,
+      isPigmiOnly: null == isPigmiOnly
+          ? _value.isPigmiOnly
+          : isPigmiOnly // ignore: cast_nullable_to_non_nullable
+              as bool,
     ) as $Val);
   }
 
@@ -260,7 +281,10 @@ abstract class _$$AgentUserImplCopyWith<$Res>
       AgentRankSummary rank,
       BranchSummary? branch,
       ParentAgentSummary? parentAgent,
-      ReportingStaffSummary? reportingStaff});
+      ReportingStaffSummary? reportingStaff,
+      int unreadNotificationsCount,
+      bool pigmiEnabled,
+      bool isPigmiOnly});
 
   @override
   $AgentRankSummaryCopyWith<$Res> get rank;
@@ -301,6 +325,9 @@ class __$$AgentUserImplCopyWithImpl<$Res>
     Object? branch = freezed,
     Object? parentAgent = freezed,
     Object? reportingStaff = freezed,
+    Object? unreadNotificationsCount = null,
+    Object? pigmiEnabled = null,
+    Object? isPigmiOnly = null,
   }) {
     return _then(_$AgentUserImpl(
       id: null == id
@@ -367,6 +394,18 @@ class __$$AgentUserImplCopyWithImpl<$Res>
           ? _value.reportingStaff
           : reportingStaff // ignore: cast_nullable_to_non_nullable
               as ReportingStaffSummary?,
+      unreadNotificationsCount: null == unreadNotificationsCount
+          ? _value.unreadNotificationsCount
+          : unreadNotificationsCount // ignore: cast_nullable_to_non_nullable
+              as int,
+      pigmiEnabled: null == pigmiEnabled
+          ? _value.pigmiEnabled
+          : pigmiEnabled // ignore: cast_nullable_to_non_nullable
+              as bool,
+      isPigmiOnly: null == isPigmiOnly
+          ? _value.isPigmiOnly
+          : isPigmiOnly // ignore: cast_nullable_to_non_nullable
+              as bool,
     ));
   }
 }
@@ -391,7 +430,10 @@ class _$AgentUserImpl extends _AgentUser {
       required this.rank,
       this.branch,
       this.parentAgent,
-      this.reportingStaff})
+      this.reportingStaff,
+      this.unreadNotificationsCount = 0,
+      this.pigmiEnabled = false,
+      this.isPigmiOnly = false})
       : super._();
 
   factory _$AgentUserImpl.fromJson(Map<String, dynamic> json) =>
@@ -432,10 +474,19 @@ class _$AgentUserImpl extends _AgentUser {
   final ParentAgentSummary? parentAgent;
   @override
   final ReportingStaffSummary? reportingStaff;
+  @override
+  @JsonKey()
+  final int unreadNotificationsCount;
+  @override
+  @JsonKey()
+  final bool pigmiEnabled;
+  @override
+  @JsonKey()
+  final bool isPigmiOnly;
 
   @override
   String toString() {
-    return 'AgentUser(id: $id, agentId: $agentId, memberCode: $memberCode, name: $name, email: $email, phone: $phone, status: $status, rejectionReason: $rejectionReason, profileImageUrl: $profileImageUrl, place: $place, address: $address, joiningDate: $joiningDate, rank: $rank, branch: $branch, parentAgent: $parentAgent, reportingStaff: $reportingStaff)';
+    return 'AgentUser(id: $id, agentId: $agentId, memberCode: $memberCode, name: $name, email: $email, phone: $phone, status: $status, rejectionReason: $rejectionReason, profileImageUrl: $profileImageUrl, place: $place, address: $address, joiningDate: $joiningDate, rank: $rank, branch: $branch, parentAgent: $parentAgent, reportingStaff: $reportingStaff, unreadNotificationsCount: $unreadNotificationsCount, pigmiEnabled: $pigmiEnabled, isPigmiOnly: $isPigmiOnly)';
   }
 
   @override
@@ -464,29 +515,40 @@ class _$AgentUserImpl extends _AgentUser {
             (identical(other.parentAgent, parentAgent) ||
                 other.parentAgent == parentAgent) &&
             (identical(other.reportingStaff, reportingStaff) ||
-                other.reportingStaff == reportingStaff));
+                other.reportingStaff == reportingStaff) &&
+            (identical(
+                    other.unreadNotificationsCount, unreadNotificationsCount) ||
+                other.unreadNotificationsCount == unreadNotificationsCount) &&
+            (identical(other.pigmiEnabled, pigmiEnabled) ||
+                other.pigmiEnabled == pigmiEnabled) &&
+            (identical(other.isPigmiOnly, isPigmiOnly) ||
+                other.isPigmiOnly == isPigmiOnly));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(
-      runtimeType,
-      id,
-      agentId,
-      memberCode,
-      name,
-      email,
-      phone,
-      status,
-      rejectionReason,
-      profileImageUrl,
-      place,
-      address,
-      joiningDate,
-      rank,
-      branch,
-      parentAgent,
-      reportingStaff);
+  int get hashCode => Object.hashAll([
+        runtimeType,
+        id,
+        agentId,
+        memberCode,
+        name,
+        email,
+        phone,
+        status,
+        rejectionReason,
+        profileImageUrl,
+        place,
+        address,
+        joiningDate,
+        rank,
+        branch,
+        parentAgent,
+        reportingStaff,
+        unreadNotificationsCount,
+        pigmiEnabled,
+        isPigmiOnly
+      ]);
 
   /// Create a copy of AgentUser
   /// with the given fields replaced by the non-null parameter values.
@@ -522,7 +584,10 @@ abstract class _AgentUser extends AgentUser {
       required final AgentRankSummary rank,
       final BranchSummary? branch,
       final ParentAgentSummary? parentAgent,
-      final ReportingStaffSummary? reportingStaff}) = _$AgentUserImpl;
+      final ReportingStaffSummary? reportingStaff,
+      final int unreadNotificationsCount,
+      final bool pigmiEnabled,
+      final bool isPigmiOnly}) = _$AgentUserImpl;
   const _AgentUser._() : super._();
 
   factory _AgentUser.fromJson(Map<String, dynamic> json) =
@@ -563,6 +628,12 @@ abstract class _AgentUser extends AgentUser {
   ParentAgentSummary? get parentAgent;
   @override
   ReportingStaffSummary? get reportingStaff;
+  @override
+  int get unreadNotificationsCount;
+  @override
+  bool get pigmiEnabled;
+  @override
+  bool get isPigmiOnly;
 
   /// Create a copy of AgentUser
   /// with the given fields replaced by the non-null parameter values.

@@ -111,7 +111,7 @@ class LeadModel with _$LeadModel {
   }) = _LeadModel;
 
   factory LeadModel.fromJson(Map<String, dynamic> json) =>
-      _$LeadModelFromJson(json);
+      _$LeadModelFromJson(_normalizeLeadStatusJson(json));
 
   /// Converted leads are locked to the customer account and cannot be deleted.
   bool get canDelete => status != LeadStatus.converted;
@@ -167,7 +167,7 @@ class LeadFormInput with _$LeadFormInput {
   }) = _LeadFormInput;
 
   factory LeadFormInput.fromJson(Map<String, dynamic> json) =>
-      _$LeadFormInputFromJson(json);
+      _$LeadFormInputFromJson(_normalizeLeadStatusJson(json));
 
   /// Build from an existing lead (edit mode).
   factory LeadFormInput.fromLead(LeadModel lead) => LeadFormInput(
@@ -212,4 +212,11 @@ class LeadPageResult {
   final LeadPipelineStats pipeline;
   final List<LeadModel> leads;
   final PaginationMeta meta;
+}
+
+Map<String, dynamic> _normalizeLeadStatusJson(Map<String, dynamic> json) {
+  if (json['status'] == 'NOT_INTERESTED') {
+    return Map<String, dynamic>.from(json)..['status'] = 'NOT INTERESTED';
+  }
+  return json;
 }

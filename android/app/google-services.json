@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "811290428007",
+    "project_id": "pristine-80e86",
+    "storage_bucket": "pristine-80e86.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:811290428007:android:c645c878faa86363854ac2",
+        "android_client_info": {
+          "package_name": "com.prsitine.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCS5oscJdx9NxFoMeqEFDERdR_A0H-v9IY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

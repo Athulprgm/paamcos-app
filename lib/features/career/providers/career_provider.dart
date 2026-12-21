@@ -3,6 +3,7 @@ import 'package:multicred_agent/features/auth/data/models/agent_user_model.dart'
 import 'package:multicred_agent/features/auth/providers/auth_notifier.dart';
 import 'package:multicred_agent/features/career/data/models/career_evaluation_model.dart';
 import 'package:multicred_agent/features/career/data/models/promotion_history_model.dart';
+import 'package:multicred_agent/features/career/data/models/promotion_progress_model.dart';
 import 'package:multicred_agent/features/career/data/models/promotion_request_result.dart';
 import 'package:multicred_agent/features/career/data/repositories/career_repository.dart';
 import 'package:multicred_agent/features/dashboard/providers/dashboard_provider.dart';
@@ -10,6 +11,19 @@ import 'package:multicred_agent/features/dashboard/providers/dashboard_provider.
 final careerEvaluationProvider =
     FutureProvider.autoDispose<CareerEvaluationModel>((ref) async {
   return ref.watch(careerRepositoryProvider).fetchEvaluation();
+});
+
+final promotionProgressProvider =
+    FutureProvider.autoDispose<PromotionProgressModel>((ref) async {
+  return ref.watch(careerRepositoryProvider).fetchPromotionProgress();
+});
+
+final promotionContributionsProvider = FutureProvider.autoDispose
+    .family<PromotionContributionsPageModel, PromotionStatementFilter>(
+        (ref, PromotionStatementFilter filter) async {
+  return ref
+      .watch(careerRepositoryProvider)
+      .fetchPromotionContributions(filter: filter);
 });
 
 final careerHistoryProvider =
@@ -47,6 +61,8 @@ class PromotionRequestNotifier extends AsyncNotifier<void> {
       }
 
       ref.invalidate(careerEvaluationProvider);
+      ref.invalidate(promotionProgressProvider);
+      ref.invalidate(promotionContributionsProvider);
       ref.invalidate(careerHistoryProvider);
       ref.invalidate(dashboardSummaryProvider);
 

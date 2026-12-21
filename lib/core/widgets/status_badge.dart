@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:multicred_agent/core/localization/app_localizations.dart';
 import 'package:multicred_agent/core/theme/app_colors.dart';
 import 'package:multicred_agent/core/theme/app_typography.dart';
 import 'package:multicred_agent/features/auth/data/models/agent_user_model.dart';
@@ -6,6 +7,7 @@ import 'package:multicred_agent/features/career/data/models/career_evaluation_mo
 import 'package:multicred_agent/features/career/data/models/promotion_history_model.dart';
 import 'package:multicred_agent/features/commissions/data/models/commission_model.dart';
 import 'package:multicred_agent/features/leads/data/models/lead_model.dart';
+import 'package:multicred_agent/features/shares/data/models/share_models.dart';
 
 /// Semantic pill badge used across Leads, Commissions, Career and Agent
 /// status surfaces.
@@ -66,6 +68,15 @@ class StatusBadge extends StatelessWidget {
         icon: status.icon,
       );
 
+  factory StatusBadge.shareTransaction(ShareTransactionStatus status,
+          {bool dense = false}) =>
+      StatusBadge(
+        label: status.label,
+        color: status.color,
+        dense: dense,
+        icon: status.icon,
+      );
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -86,7 +97,7 @@ class StatusBadge extends StatelessWidget {
             const SizedBox(width: 5),
           ],
           Text(
-            label,
+            context.l10n.localizeStatus(label),
             style: AppTypography.numericPill(
               size: dense ? 10.5 : 11.5,
               color: color,

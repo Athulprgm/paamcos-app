@@ -8,8 +8,11 @@ part 'agent_notification_model.g.dart';
 /// Notification category filter (`all` is query-only).
 enum NotificationCategory {
   all,
-  deposits,
   commissions,
+  leads,
+  deposits,
+  shares,
+  pigmi,
   career,
   @JsonValue('branch_notices') branchNotices,
 }
@@ -17,18 +20,24 @@ enum NotificationCategory {
 extension NotificationCategoryX on NotificationCategory {
   String get apiValue => switch (this) {
         NotificationCategory.all => 'all',
-        NotificationCategory.deposits => 'deposits',
         NotificationCategory.commissions => 'commissions',
+        NotificationCategory.leads => 'leads',
+        NotificationCategory.deposits => 'deposits',
+        NotificationCategory.shares => 'shares',
+        NotificationCategory.pigmi => 'pigmi',
         NotificationCategory.career => 'career',
         NotificationCategory.branchNotices => 'branch_notices',
       };
 
   String get label => switch (this) {
         NotificationCategory.all => 'All',
-        NotificationCategory.deposits => 'Deposits',
         NotificationCategory.commissions => 'Commissions',
+        NotificationCategory.leads => 'Leads',
+        NotificationCategory.deposits => 'Deposits',
+        NotificationCategory.shares => 'Shares',
+        NotificationCategory.pigmi => 'Pigmi',
         NotificationCategory.career => 'Career',
-        NotificationCategory.branchNotices => 'Branch Notices',
+        NotificationCategory.branchNotices => 'Notices',
       };
 
   /// Tab strip excludes the query-only `all` pseudo category.
@@ -38,8 +47,11 @@ extension NotificationCategoryX on NotificationCategory {
 const List<NotificationCategory> kNotificationFilterTabs =
     <NotificationCategory>[
   NotificationCategory.all,
-  NotificationCategory.deposits,
   NotificationCategory.commissions,
+  NotificationCategory.leads,
+  NotificationCategory.deposits,
+  NotificationCategory.shares,
+  NotificationCategory.pigmi,
   NotificationCategory.career,
   NotificationCategory.branchNotices,
 ];
