@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const String baseUrl =
-      'https://admin.paamcos.in/multicred-deposit-commission/public/api/v1/agent';
+      'https://admin.paamcos.in/api/v1/agent';
   late HttpClient client;
 
   setUpAll(() {

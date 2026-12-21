@@ -26,7 +26,7 @@ class AppEnv {
   }
 
   /// Live host URL of the Multicred Laravel API (Agent module).
-  static const String liveHost = 'https://admin.paamcos.in/multicred-deposit-commission/public';
+  static const String liveHost = 'https://admin.paamcos.in';
 
   /// Toggle between live server and local development server.
   /// Set to `false` for live server ([liveHost]).
@@ -35,7 +35,7 @@ class AppEnv {
 
   /// Localhost / LAN development URL of the Multicred Laravel API.
   static String get localhostHost {
-    return 'http://192.168.220.43:8000';
+    return 'http://192.168.220.39:8000';
   }
 
   /// Dynamic Host of the Multicred Laravel API.
